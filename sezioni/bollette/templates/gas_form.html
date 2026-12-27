@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}{% if record %}Modifica{% else %}Nuova{% endif %} Gas — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">🔥 {% if record %}Modifica bolletta{% else %}Nuova bolletta gas{% endif %}</div>
+  <a href="{{ url_for('bollette.gas') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+{% if not record %}
+<div class="card" style="background:var(--verde-bg);border:1.5px dashed var(--verde)">
+  <form method="post" action="{{ url_for('bollette.gas_importa_pdf') }}" enctype="multipart/form-data"
+        id="formImportaPdf"
+        style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+    <span style="font-size:1.6rem">📄</span>
+    <div style="flex:1;min-width:200px">
+      <div class="fw-bold">Importa da PDF</div>
+      <div class="text-muted" style="font-size:.8rem">Carica la bolletta e i campi si compilano da soli</div>
+    </div>
+    <input type="file" name="pdf_bolletta" accept="application/pdf" required
+           style="flex:1;min-width:180px">
+    <button type="submit" class="btn btn-primary btn-sm">⬆️ Carica</button>
+  </form>
+  {% if importato and importato.fornitore %}
+    <div class="text-muted" style="font-size:.78rem;margin-top:.5rem">
+      ✅ Riconosciuto: {{ importato.fornitore }}
+      {% if importato.campi_mancanti %} · campi da completare: {{ importato.campi_mancanti | join(', ') }}{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="post" id="formGas"
+        action="{{ url_for('bollette.gas_modifica', id=record.id) if record else url_for('bollette.gas_nuova') }}">
+
+    <!-- DATE e GIORNI -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Data inizio *</label>
+        <input class="form-control" type="date" id="data_inizio" name="data_inizio"
+               value="{{ record.data_inizio if record else (importato.data_inizio if importato else '') }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Data fine *</label>
+        <input class="form-control" type="date" id="data_fine" name="data_fine"
+               value="{{ record.data_fine if record else (importato.data_fine if importato else '') }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Giorni <span class="calc-badge">⚡ auto</span></label>
+        <input class="form-control calc-field" type="number" id="gg" name="gg"
+               value="{{ record.gg if record else (importato.giorni if importato else '') }}" readonly>
+      </div>
+    </div>
+
+    <!-- CONSUMI -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Smc consumati *</label>
+        <input class="form-control" type="number" step="0.001" id="smc" name="smc"
+               value="{{ record.smc if record else (importato.consumo if importato else '') }}" required inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Spesa gas (€) *</label>
+        <input class="form-control" type="number" step="0.01" id="spesa_gas" name="spesa_gas"
+               value="{{ record.spesa_gas if record else (importato.spesa_energia if importato else '') }}" required inputmode="decimal">
+      </div>
+    </div>
+
+    <!-- CALCOLATI -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">€/Smc <span class="calc-badge">⚡ auto</span></label>
+        <input class="form-control calc-field" type="number" step="0.0001" id="euro_mc" name="euro_mc"
+               value="{{ record.euro_mc if record else '' }}" readonly>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Spesa giornaliera €/gg <span class="calc-badge">⚡ auto</span></label>
+        <input class="form-control calc-field" type="number" step="0.0001" id="euro_gg" name="euro_gg"
+               value="{{ record.euro_gg if record else '' }}" readonly>
+      </div>
+    </div>
+
+    <!-- EXTRA -->
+    <div class="form-group">
+      <label class="form-label">Oneri e tasse (€)</label>
+      <input class="form-control" type="number" step="0.01" id="oneri_tasse" name="oneri_tasse"
+             value="{{ record.oneri_tasse if record else (importato.oneri_tasse if importato else '') }}" inputmode="decimal">
+    </div>
+
+    <!-- TOTALE -->
+    <div class="form-group">
+      <label class="form-label">Spesa totale (€) *</label>
+      <input class="form-control" type="number" step="0.01" id="spesa_totale" name="spesa_totale"
+             value="{{ record.spesa_totale if record else (importato.spesa_totale if importato else '') }}" required inputmode="decimal">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Note</label>
+      <textarea class="form-control" name="note" rows="2">{{ record.note if record and record.note else (importato.note if importato else '') }}</textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  var di  = document.getElementById('data_inizio');
+  var df  = document.getElementById('data_fine');
+  var gg  = document.getElementById('gg');
+  var smc = document.getElementById('smc');
+  var sg  = document.getElementById('spesa_gas');
+  var emc = document.getElementById('euro_mc');
+  var egg = document.getElementById('euro_gg');
+
+  function calcGiorni() {
+    if (di.value && df.value) {
+      var diff = Math.round((new Date(df.value) - new Date(di.value)) / 86400000);
+      if (diff > 0) { gg.value = diff; calcCampi(); }
+    }
+  }
+
+  function calcCampi() {
+    var smcV = parseFloat(smc.value);
+    var sgV  = parseFloat(sg.value);
+    var ggV  = parseFloat(gg.value);
+
+    if (sgV > 0 && smcV > 0) emc.value = (sgV / smcV).toFixed(4);
+    else emc.value = '';
+
+    if (sgV > 0 && ggV > 0) egg.value = (sgV / ggV).toFixed(4);
+    else egg.value = '';
+  }
+
+  di.addEventListener('change', calcGiorni);
+  df.addEventListener('change', calcGiorni);
+  smc.addEventListener('input', calcCampi);
+  sg.addEventListener('input',  calcCampi);
+
+  if (di.value && df.value) { calcGiorni(); }
+  calcCampi();
+})();
+</script>
+{% endblock %}

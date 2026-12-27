@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Utenti — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">👥 Famiglia</div>
+  <a href="{{ url_for('auth.nuovo_utente') }}" class="btn btn-primary">+ Membro</a>
+</div>
+
+{% for u in utenti %}
+  <div class="card" style="padding:.9rem 1rem">
+    <div style="display:flex;align-items:center;gap:1rem">
+      <div style="font-size:2.2rem">👤</div>
+      <div style="flex:1;min-width:0">
+        <div class="fw-bold">{{ u.nome }}</div>
+        <div class="text-muted" style="font-size:.8rem">@{{ u.username }}</div>
+        <div style="margin-top:.3rem;display:flex;gap:.4rem;flex-wrap:wrap">
+          <span class="badge badge-{% if u.ruolo=='admin' %}danger{% else %}info{% endif %}">{{ u.ruolo }}</span>
+          <span class="badge badge-{% if u.attivo %}success{% else %}normal{% endif %}">
+            {% if u.attivo %}attivo{% else %}disattivato{% endif %}
+          </span>
+          <span class="badge badge-{% if u.totp_attivo %}success{% else %}normal{% endif %}">
+            🔐 2FA {% if u.totp_attivo %}on{% else %}off{% endif %}
+          </span>
+          {% if u.n_passkey %}<span class="badge badge-success">🔑 {{ u.n_passkey }} passkey</span>{% endif %}
+        </div>
+        {% if u.ultimo_accesso %}
+          <div class="text-muted" style="font-size:.75rem;margin-top:.2rem">{{ u.ultimo_accesso[:16] }}</div>
+        {% endif %}
+      </div>
+
+      <!-- AZIONI -->
+      <div style="display:flex;flex-direction:column;gap:.4rem;align-items:flex-end">
+        <a href="{{ url_for('auth.modifica_utente', uid=u.id) }}"
+           class="btn btn-sm btn-secondary">✏️ Modifica</a>
+        <a href="{{ url_for('auth.sicurezza_utente', uid=u.id) }}"
+           class="btn btn-sm btn-secondary">🔐 Sicurezza</a>
+        {% if u.totp_attivo or u.n_passkey %}
+          <form method="post" action="{{ url_for('auth.reset_2fa_utente', uid=u.id) }}"
+                onsubmit="return confirm('Rimuovere 2FA e passkey di {{ u.nome }}? Dovrà riattivarle dal suo profilo.')">
+            <button type="submit" class="btn btn-sm btn-secondary">🔓 Reset 2FA/passkey</button>
+          </form>
+        {% endif %}
+        {% if u.id != utente_corrente.id %}
+          <a href="{{ url_for('auth.toggle_utente', uid=u.id) }}"
+             class="btn btn-sm {% if u.attivo %}btn-warning{% else %}btn-success{% endif %}"
+             onclick="return confirm('Confermi?')">
+            {% if u.attivo %}Disattiva{% else %}Attiva{% endif %}
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- CONTATTI (visibili solo se presenti e non fittizi) -->
+    {% set email_reale = u.email and not u.email.endswith('@provvisoria.invalid') %}
+    {% if email_reale or u.telefono %}
+      <div style="margin-top:.6rem;padding-top:.6rem;border-top:1px solid var(--bordo);
+                  display:flex;flex-wrap:wrap;gap:.75rem;font-size:.82rem;color:var(--testo-muted)">
+        {% if email_reale %}
+          <span>📧 {{ u.email }}</span>
+        {% endif %}
+        {% if u.telefono %}
+          <span>📱 {{ u.telefono }}</span>
+        {% endif %}
+      </div>
+    {% elif u.email and u.email.endswith('@provvisoria.invalid') %}
+      <div style="margin-top:.5rem;font-size:.78rem;color:var(--arancione,#e67e22)">
+        ⚠️ Email provvisoria — clicca Modifica per aggiornare
+      </div>
+    {% endif %}
+  </div>
+{% endfor %}
+
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}Acqua — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">💧 Bollette Acqua</div>
+  <div class="d-flex" style="gap:.5rem">
+    <a href="{{ url_for('bollette.index') }}" class="btn btn-secondary">← Indietro</a>
+    <a href="{{ url_for('bollette.acqua_nuova') }}" class="btn btn-primary">+ Nuova</a>
+  </div>
+</div>
+
+{% if records %}
+<div class="card">
+  <div class="card-header"><div class="card-title">📈 Andamento</div></div>
+  <div class="chart-scroll-outer">
+    <div class="chart-axis" id="chartAcquaAsseSx"></div>
+    <div class="chart-scroll"><div class="chart-wrap" id="chartWrapAcqua"><canvas id="chartAcqua"></canvas></div></div>
+    <div class="chart-axis" id="chartAcquaAsseDx"></div>
+  </div>
+  <div class="chart-legenda" id="legendaAcqua"></div>
+  <div class="text-muted" style="font-size:.75rem;text-align:center;margin-top:.1rem">↔ scorri per vedere tutto il periodo</div>
+</div>
+
+{% for r in records | reverse %}
+<div class="bolletta-card" style="border-left-color:#457b9d">
+  <div class="bolletta-tipo-icon">💧</div>
+  <div class="bolletta-info">
+    <div class="bolletta-tipo">{{ r.data_inizio | data_it }} → {{ r.data_fine | data_it }}</div>
+    <div class="bolletta-sub">{{ r.gg or '?' }} gg · {{ r.mc }} mc{% if r.gg %} · {{ r.mc_gg }} mc/gg{% endif %}</div>
+    {% if r.fognatura or r.depurazione %}
+      <div class="bolletta-sub">Fogn. {{ r.fognatura | euro }} · Dep. {{ r.depurazione | euro }}</div>
+    {% endif %}
+    {% if r.acconti %}<div class="bolletta-sub text-muted">Acconti: {{ r.acconti | euro }}</div>{% endif %}
+    {% if r.note %}<div class="bolletta-sub">📝 {{ r.note }}</div>{% endif %}
+  </div>
+  <div>
+    <div class="bolletta-importo">{{ r.totale | euro }}</div>
+  </div>
+  <div class="bolletta-azioni">
+    <a href="{{ url_for('bollette.acqua_modifica', id=r.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+    <form method="post" action="{{ url_for('bollette.acqua_elimina', id=r.id) }}" style="display:inline" onsubmit="return confirm('Eliminare?')">
+      <button type="submit" class="btn btn-sm btn-danger">🗑</button>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{% else %}
+<div class="vuoto"><div class="vuoto-icon">📭</div>Nessuna bolletta acqua.<br>
+  <a href="{{ url_for('bollette.acqua_nuova') }}" class="btn btn-primary mt-2">Inserisci la prima</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}{% if records %}
+<script>
+(function () {
+  const labels = {{ labels | safe }};
+
+  const datasets = [
+    { label: 'mc totali',  data: {{ mc | safe }},      borderColor: '#457b9d', backgroundColor: 'rgba(69,123,157,.12)', borderWidth: 2.5, fill: true,  tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y'  },
+    { label: 'mc/giorno',  data: {{ mc_gg | safe }},   borderColor: '#1d3557', borderDash: [6,3], borderWidth: 2.5,          fill: false, tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y'  },
+    { label: 'Spesa (€)',  data: {{ spesa | safe }},    borderColor: '#2d6a4f', backgroundColor: 'rgba(45,106,79,.08)',   fill: true,  borderWidth: 2.5, tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y2' },
+    { label: '€/mc',      data: {{ euro_mc | safe }},  borderColor: '#e76f51', borderDash: [3,3], borderWidth: 2.5,         fill: false, tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y2' }
+  ];
+
+  creaGraficoAndamento({
+    labels: labels,
+    datasets: datasets,
+    wrapId: 'chartWrapAcqua',
+    canvasId: 'chartAcqua',
+    axisLeftId: 'chartAcquaAsseSx',
+    axisRightId: 'chartAcquaAsseDx',
+    legendaId: 'legendaAcqua',
+    yTitle: 'mc',
+    y2Title: '€'
+  });
+})();
+</script>
+{% endif %}{% endblock %}
+

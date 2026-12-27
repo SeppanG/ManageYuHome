@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% block title %}{% if record %}Modifica{% else %}Nuovo{% endif %} pagamento — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">💳 {% if record %}Modifica pagamento{% else %}Nuovo pagamento{% endif %}</div>
+  <a href="{{ url_for('scadenze.index') }}" class="btn btn-secondary">← Pagamenti</a>
+</div>
+
+{% if not gruppi %}
+<div class="card">
+  <div class="vuoto">
+    Devi prima creare almeno un gruppo.<br>
+    <a href="{{ url_for('scadenze.nuovo_gruppo') }}" class="btn btn-primary mt-2">Crea un gruppo</a>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <form method="post">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Gruppo *</label>
+        <select class="form-control" name="gruppo_id" required>
+          {% for g in gruppi %}
+          <option value="{{ g.id }}" {% if record and record.gruppo_id == g.id %}selected{% endif %}>
+            {{ g.icona }} {{ g.nome }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo *</label>
+        <select class="form-control" name="tipo" required>
+          {% for t in tipi %}
+          <option value="{{ t }}" {% if record and record.tipo == t %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Data scadenza *</label>
+        <input class="form-control" type="date" name="data"
+               value="{{ record.data if record else '' }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Importo (€)</label>
+        <input class="form-control" type="number" step="0.01" name="importo"
+               value="{{ record.importo if record and record.importo else '' }}" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="form-group" id="box-ricorrente" style="background:var(--sfondo);border-radius:9px;padding:.75rem">
+      <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
+        <input type="checkbox" name="ricorrente" id="ricorrente" value="1"
+               {% if not record or record.ricorrente %}checked{% endif %}
+               style="width:20px;height:20px">
+        <label for="ricorrente" style="margin:0">🔁 Ricorrente</label>
+      </div>
+      <div id="box-frequenza">
+        <label class="form-label">Ogni quanto si ripete?</label>
+        <select class="form-control" name="frequenza_mesi">
+          {% for mesi, label in frequenze %}
+          <option value="{{ mesi }}" {% if record and record.frequenza_mesi == mesi %}selected{% endif %}>
+            {{ label }}
+          </option>
+          {% endfor %}
+        </select>
+        <div class="text-muted" style="font-size:.78rem;margin-top:.3rem">
+          Quando segni "fatto", verrà generata automaticamente la prossima scadenza in base alla frequenza scelta.
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Note</label>
+      <textarea class="form-control" name="note" rows="2">{{ record.note if record and record.note else '' }}</textarea>
+    </div>
+
+    <hr style="margin:1rem 0;border-color:var(--bordo)">
+
+    <!-- GIORNI ANTICIPO -->
+    <div class="form-group">
+      <label class="form-label">⏰ Promemoria anticipato (giorni prima della scadenza)</label>
+      <input class="form-control" type="number" name="giorni_anticipo" min="1" max="365"
+             value="{{ record.giorni_anticipo if record and record.giorni_anticipo is not none else 7 }}">
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+        Riceverai un'email N giorni prima + il giorno stesso della scadenza. Default: 7 giorni.
+      </div>
+    </div>
+
+    <!-- DESTINATARI NOTIFICA -->
+    <div class="form-group">
+      <label class="form-label">📬 Destinatari notifica</label>
+
+      <div style="display:flex;flex-direction:column;gap:.5rem">
+        <!-- Opzione DEFAULT -->
+        <label style="display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;
+                      padding:.6rem .75rem;border-radius:8px;background:var(--sfondo)">
+          <input type="radio" name="dest_modalita" value="default" id="destDefault"
+                 {% if not record or record.destinatari_scadenza is none %}checked{% endif %}
+                 style="width:1.1rem;height:1.1rem;accent-color:var(--verde);margin-top:.15rem">
+          <div>
+            <div style="font-weight:600">🔧 Usa destinatari default</div>
+            <div class="text-muted" style="font-size:.78rem">
+              {% if default_utenti %}
+                {% for u in utenti if u.id in default_utenti %}{{ u.nome }}{% if not loop.last %}, {% endif %}{% endfor %}
+              {% else %}
+                Nessun default configurato — vai in Impostazioni → Notifiche scadenze
+              {% endif %}
+            </div>
+          </div>
+        </label>
+
+        <!-- Opzione SPECIFICA -->
+        <label style="display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;
+                      padding:.6rem .75rem;border-radius:8px;background:var(--sfondo)">
+          <input type="radio" name="dest_modalita" value="specifici" id="destSpecifici"
+                 {% if record and record.destinatari_scadenza is not none %}checked{% endif %}
+                 style="width:1.1rem;height:1.1rem;accent-color:var(--verde);margin-top:.15rem">
+          <div style="flex:1">
+            <div style="font-weight:600">👤 Seleziona destinatari specifici</div>
+          </div>
+        </label>
+
+        <!-- Checkbox utenti (visibili solo se "specifici" selezionato) -->
+        <div id="wrapUtenti" style="display:none;padding:.25rem .75rem 0 2.5rem">
+          {% set dest_attuali = [] %}
+          {% if record and record.destinatari_scadenza %}
+            {% set dest_attuali = record.destinatari_scadenza | fromjson %}
+          {% endif %}
+          {% for u in utenti %}
+            <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;margin-bottom:.4rem">
+              <input type="checkbox" name="dest_utenti" value="{{ u.id }}"
+                     {% if u.id in dest_attuali %}checked{% endif %}
+                     style="width:1rem;height:1rem;accent-color:var(--verde)">
+              <span>{{ u.nome }}
+                <span class="badge badge-{% if u.ruolo=='admin' %}danger{% else %}info{% endif %}"
+                      style="font-size:.7rem">{{ u.ruolo }}</span>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  var check = document.getElementById('ricorrente');
+  var box   = document.getElementById('box-frequenza');
+  function toggle() { box.style.display = check.checked ? 'block' : 'none'; }
+  check.addEventListener('change', toggle);
+  toggle();
+
+  // Mostra/nasconde la lista utenti in base alla scelta radio destinatari
+  var radios     = document.querySelectorAll('input[name="dest_modalita"]');
+  var wrapUtenti = document.getElementById('wrapUtenti');
+  function toggleUtenti() {
+    var specifici = document.getElementById('destSpecifici');
+    wrapUtenti.style.display = specifici && specifici.checked ? 'block' : 'none';
+  }
+  radios.forEach(function(r) { r.addEventListener('change', toggleUtenti); });
+  toggleUtenti();
+})();
+</script>
+{% endblock %}

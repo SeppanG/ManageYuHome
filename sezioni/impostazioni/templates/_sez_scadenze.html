@@ -1,0 +1,37 @@
+{# Sezione della pagina unica Impostazioni (impostazioni.html) #}
+<div class="card">
+  <div class="card-header"><div class="card-title">👥 Destinatari default</div></div>
+  <div class="text-muted" style="font-size:.85rem;margin-bottom:.75rem">
+    Seleziona chi riceve le email di promemoria scadenze per default.
+    Ogni singola scadenza può sovrascrivere questa impostazione con una selezione specifica.
+  </div>
+  <form method="post" action="{{ url_for('impostazioni.scadenze') }}">
+    <div style="display:flex;flex-direction:column;gap:.6rem">
+      {% for u in utenti %}
+        <label style="display:flex;align-items:center;gap:.6rem;cursor:pointer;
+                      padding:.5rem .75rem;border-radius:8px;
+                      background:{% if u.id in selezionati %}var(--verde-bg){% else %}var(--sfondo){% endif %}">
+          <input type="checkbox" name="destinatari" value="{{ u.id }}"
+                 {% if u.id in selezionati %}checked{% endif %}
+                 style="width:1.1rem;height:1.1rem;accent-color:var(--verde)">
+          <div>
+            <div style="font-weight:600">{{ u.nome }}
+              <span class="badge badge-{% if u.ruolo=='admin' %}danger{% else %}info{% endif %}"
+                    style="font-size:.7rem">{{ u.ruolo }}</span>
+            </div>
+            {% if u.email and not u.email.endswith('@provvisoria.invalid') %}
+              <div class="text-muted" style="font-size:.78rem">📧 {{ u.email }}</div>
+            {% else %}
+              <div style="font-size:.78rem;color:var(--arancione,#e67e22)">
+                ⚠️ Email provvisoria — aggiornala dal profilo
+              </div>
+            {% endif %}
+          </div>
+        </label>
+      {% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary btn-block" style="margin-top:1rem">
+      💾 Salva destinatari default
+    </button>
+  </form>
+</div>

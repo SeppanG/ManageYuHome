@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}{{ titolo }} — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">🔐 {{ titolo }}</div>
+</div>
+
+<div class="card">
+  <p class="text-muted" style="margin-top:0">{{ spiegazione }}</p>
+  <form method="post" autocomplete="off">
+    <div class="form-group">
+      <label class="form-label" for="password">La tua password di {{ nome_casa }}</label>
+      <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+        La <strong>stessa password che scrivi per entrare nel sito</strong> (non il PIN del telefono).
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="codice">Codice di Google Authenticator</label>
+      <input class="form-control" type="text" id="codice" name="codice" inputmode="numeric"
+             autocomplete="one-time-code" maxlength="7" placeholder="123 456" required
+             style="font-size:1.3rem;letter-spacing:.2em;text-align:center">
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+        Apri <strong>Google Authenticator</strong> sul telefono, cerca <strong>«{{ nome_casa }}»</strong> e scrivi i
+        <strong>6 numeri</strong> che vedi (cambiano ogni 30 secondi).
+      </div>
+    </div>
+    <button type="submit" class="btn {% if azione == 'disattiva' %}btn-danger{% else %}btn-primary{% endif %} btn-block">
+      Conferma
+    </button>
+  </form>
+  <div style="text-align:center;margin-top:.8rem"><a href="{{ url_for('auth.profilo') }}" class="text-muted">Annulla</a></div>
+</div>
+{% endblock %}

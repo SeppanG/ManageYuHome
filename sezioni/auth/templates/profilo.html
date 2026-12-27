@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+{% block title %}Profilo — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">⚙️ Profilo</div>
+</div>
+
+<!-- CARD IDENTITÀ -->
+<div class="card" style="text-align:center;padding:1.5rem 1rem">
+  <div style="font-size:3.5rem">👤</div>
+  <div style="font-size:1.3rem;font-weight:700;margin-top:.5rem">{{ utente.nome }}</div>
+  <div class="text-muted">@{{ utente.username }}</div>
+  <span class="badge badge-{% if utente.ruolo=='admin' %}danger{% else %}info{% endif %}" style="margin-top:.4rem">
+    {{ utente.ruolo }}
+  </span>
+  {% if utente.ultimo_accesso %}
+    <div class="text-muted" style="font-size:.8rem;margin-top:.5rem">
+      Ultimo accesso: {{ utente.ultimo_accesso[:16] }}
+    </div>
+  {% endif %}
+</div>
+
+<!-- CARD CONTATTI -->
+<div class="card">
+  <div class="card-header"><div class="card-title">📬 Contatti</div></div>
+  <form method="post">
+    <input type="hidden" name="azione" value="contatti">
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-control" type="email" name="email"
+             value="{{ utente.email or '' }}"
+             placeholder="tuanome@esempio.com">
+      {% if utente.email and utente.email.endswith('@provvisoria.invalid') %}
+        <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+          ⚠️ Indirizzo provvisorio — aggiornalo con la tua email reale per ricevere le notifiche.
+        </div>
+      {% endif %}
+    </div>
+    <div class="form-group">
+      <label class="form-label">Telefono</label>
+      <input class="form-control" type="tel" name="telefono"
+             value="{{ utente.telefono or '' }}"
+             placeholder="+39 333 1234567">
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+        Formato internazionale consigliato: +39 333 1234567
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva contatti</button>
+  </form>
+</div>
+
+<!-- CARD VERIFICA IN DUE PASSAGGI (2FA) -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">🔐 Verifica in due passaggi</div>
+    <span class="badge badge-{% if tfa.attivo %}success{% else %}normal{% endif %}">{% if tfa.attivo %}attiva{% else %}non attiva{% endif %}</span>
+  </div>
+
+  {% if not tfa.attivo %}
+    <p class="text-muted" style="font-size:.9rem;margin-top:0;line-height:1.5">
+      Aggiunge al login un codice a 6 cifre generato da <strong>Google Authenticator</strong> sul telefono
+      (e, se vuoi, anche su un PC). Anche se qualcuno scoprisse la tua password non potrebbe entrare.
+    </p>
+    <a href="{{ url_for('auth.setup_2fa') }}" class="btn btn-primary btn-block">🔐 {% if tfa.in_attivazione %}Completa l'attivazione{% else %}Attiva la verifica in due passaggi{% endif %}</a>
+  {% else %}
+    <div class="text-muted" style="font-size:.82rem;margin-bottom:.8rem">
+      Attiva dal {{ (tfa.attivato_il or '')[:10] }} · codici di emergenza rimasti: <strong>{{ tfa_backup }}</strong>
+      {% if tfa_backup <= 3 %}<span style="color:var(--arancione,#e67e22)"> — meglio generarne di nuovi</span>{% endif %}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:.5rem">
+      <a href="{{ url_for('auth.conferma_2fa', azione='aggiungi') }}" class="btn btn-secondary btn-block">📱💻 Aggiungi un altro telefono o PC</a>
+      <a href="{{ url_for('auth.conferma_2fa', azione='codici') }}" class="btn btn-secondary btn-block">🆘 Genera nuovi codici di emergenza</a>
+      <a href="{{ url_for('auth.conferma_2fa', azione='disattiva') }}" class="btn btn-danger btn-block">⛔ Disattiva</a>
+    </div>
+
+    <div style="margin-top:1.1rem;padding-top:.9rem;border-top:1px solid var(--bordo)">
+      <div class="fw-bold" style="font-size:.92rem;margin-bottom:.4rem">Dispositivi fidati (30 giorni senza codice)</div>
+      {% if tfa_dispositivi %}
+        {% for d in tfa_dispositivi %}
+          <div style="display:flex;align-items:center;gap:.6rem;padding:.4rem 0;font-size:.85rem">
+            <div style="flex:1;min-width:0">
+              <div>{{ d.nome }}{% if d.id == tfa_corrente %} <span class="badge badge-info">questo</span>{% endif %}</div>
+              <div class="text-muted" style="font-size:.75rem">
+                dal {{ d.creato_il[:10] }}{% if d.ultimo_uso %} · ultimo uso {{ d.ultimo_uso[:10] }}{% endif %} · scade {{ d.scade_il[:10] }}
+              </div>
+            </div>
+            <form method="post" action="{{ url_for('auth.revoca_dispositivo_2fa', did=d.id) }}">
+              <button type="submit" class="btn btn-sm btn-warning">Rimuovi</button>
+            </form>
+          </div>
+        {% endfor %}
+        <form method="post" action="{{ url_for('auth.revoca_tutti_2fa') }}" style="margin-top:.4rem">
+          <button type="submit" class="btn btn-sm btn-secondary" onclick="return confirm('Rimuovere tutti i dispositivi fidati?')">Rimuovi tutti</button>
+        </form>
+      {% else %}
+        <div class="text-muted" style="font-size:.82rem">Nessuno. Al login spunta «Ricorda questo dispositivo» per saltare il codice sui tuoi telefoni e PC.</div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- CARD PASSKEY -->
+<div class="card" id="card-passkey">
+  <div class="card-header">
+    <div class="card-title">🔑 Passkey</div>
+    <span class="badge badge-{% if passkeys %}success{% else %}normal{% endif %}">{{ passkeys|length }}</span>
+  </div>
+
+  <p class="text-muted" style="font-size:.9rem;margin-top:0;line-height:1.5">
+    Accedi con impronta, volto o PIN del dispositivo (iPhone, Android, Windows Hello, Mac, chiave fisica,
+    gestore di password), <strong>senza password e senza codice</strong>. La password resta sempre disponibile come alternativa.
+  </p>
+
+  {% for k in passkeys %}
+    <div style="display:flex;align-items:center;gap:.6rem;padding:.45rem 0;font-size:.88rem;border-top:1px solid var(--bordo)">
+      <div style="flex:1;min-width:0">
+        <div>🔑 {{ k.nome }}{% if k.sincronizzabile %} <span class="badge badge-info">sincronizzata</span>{% endif %}</div>
+        <div class="text-muted" style="font-size:.75rem">
+          aggiunta il {{ k.creato_il[:10] }}{% if k.ultimo_uso %} · ultimo uso {{ k.ultimo_uso[:10] }}{% else %} · mai usata{% endif %}
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('auth.passkey_elimina', pid=k.id) }}"
+            onsubmit='return confirm({{ ("Eliminare la passkey «" ~ k.nome ~ "»?")|tojson }})'>
+        <button type="submit" class="btn btn-sm btn-warning">Elimina</button>
+      </form>
+    </div>
+  {% endfor %}
+
+  {% if passkeys|selectattr('sincronizzabile')|list %}
+    <div class="text-muted" style="font-size:.76rem;margin-top:.5rem">
+      «sincronizzata» = la passkey è salvata nell'account Apple/Google/gestore di password e compare da sola anche sugli altri tuoi dispositivi.
+    </div>
+  {% endif %}
+
+  {% if not passkey_ok %}
+    <div class="text-muted" style="font-size:.82rem;margin-top:.6rem">
+      ℹ️ Per creare o usare passkey apri il sito dall'indirizzo pubblico <strong>https://{{ dominio_app or 'il-tuo-dominio' }}</strong>
+      (non da un indirizzo IP della rete di casa).
+    </div>
+  {% else %}
+    <div id="pk-nuova" style="display:none;margin-top:.8rem">
+      <div style="background:rgba(60,110,80,.08);border-radius:10px;padding:.8rem 1rem;font-size:.9rem;line-height:1.55;margin-bottom:1rem">
+        <strong>Come si crea una passkey (1 minuto)</strong>
+        <ol style="margin:.4rem 0 0 1.1rem;padding:0">
+          <li>Scrivi un <strong>nome</strong> per riconoscere questo dispositivo (lo scegli tu).</li>
+          <li>Scrivi la <strong>password</strong> con cui entri in {{ nome_casa }}{% if tfa.attivo %} e il <strong>codice a 6 cifre</strong> di Google Authenticator{% endif %}: serve solo a confermare che sei tu.</li>
+          <li>Premi il pulsante verde: il telefono o il computer ti chiederà <strong>impronta, volto o PIN di sblocco</strong>. Quando lo dai, la passkey è creata.</li>
+        </ol>
+        <div class="text-muted" style="font-size:.8rem;margin-top:.5rem">
+          Da quel momento, in questa pagina di accesso basterà toccare «Accedi con passkey». Ripeti questa procedura su ogni telefono o PC che vuoi usare.
+        </div>
+      </div>
+      <form id="pk-form" autocomplete="off">
+        <div class="form-group">
+          <label class="form-label" for="pk-nome">Nome di questo dispositivo</label>
+          <input class="form-control" type="text" id="pk-nome" maxlength="40" autocomplete="off"
+                 data-lpignore="true" placeholder="es. iPhone di Luca">
+          <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+            Un nome qualsiasi, serve solo a te per riconoscerlo nell'elenco (es. «iPhone di Luca», «PC camera», «iPad cucina»).
+            Se lo lasci vuoto lo scelgo io.
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pk-password">La tua password di {{ nome_casa }}</label>
+          <input class="form-control" type="password" id="pk-password" autocomplete="current-password" required>
+          <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+            È la <strong>stessa password che scrivi per entrare nel sito</strong> (non il PIN di sblocco del telefono, non la password del computer).
+          </div>
+        </div>
+        {% if tfa.attivo %}
+        <div class="form-group">
+          <label class="form-label" for="pk-codice">Codice di Google Authenticator</label>
+          <input class="form-control" type="text" id="pk-codice" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="7" placeholder="es. 123 456" required>
+          <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+            Apri l'app <strong>Google Authenticator</strong> sul telefono, cerca la voce <strong>«{{ nome_casa }}»</strong> e scrivi
+            qui i <strong>6 numeri</strong> che vedi. Cambiano ogni 30 secondi: se sono quasi scaduti, aspetta quelli nuovi.
+            Lo chiedo perché hai attivato la verifica in due passaggi.
+          </div>
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary btn-block" id="pk-invia">🔑 Crea passkey su questo dispositivo</button>
+        <div class="text-muted" style="font-size:.78rem;margin-top:.4rem;text-align:center">
+          Dopo il pulsante apparirà una finestra del telefono/computer che chiede impronta, volto o PIN: è normale, è quello che crea la passkey.
+        </div>
+        <div id="pk-errore" style="font-size:.88rem;margin-top:.5rem;color:var(--rosso,#c0392b)"></div>
+      </form>
+    </div>
+    <div id="pk-non-supp" class="text-muted" style="display:none;font-size:.82rem;margin-top:.6rem">
+      Questo browser non supporta le passkey.
+    </div>
+    <script src="{{ url_for('static', filename='js/passkey.js') }}"></script>
+    <script>
+    (function () {
+      if (!window.Passkey || !Passkey.supportato()) { document.getElementById('pk-non-supp').style.display = 'block'; return; }
+      document.getElementById('pk-nuova').style.display = 'block';
+      document.getElementById('pk-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var btn = document.getElementById('pk-invia'), err = document.getElementById('pk-errore');
+        var c = document.getElementById('pk-codice');
+        err.textContent = ''; btn.disabled = true;
+        Passkey.registra(document.getElementById('pk-nome').value,
+                         document.getElementById('pk-password').value,
+                         c ? c.value : '').catch(function (e) {
+          err.textContent = Passkey.errore(e); btn.disabled = false;
+        });
+      });
+    })();
+    </script>
+  {% endif %}
+</div>
+
+<!-- CARD PASSWORD -->
+<div class="card">
+  <div class="card-header"><div class="card-title">🔒 Cambia password</div></div>
+  <form method="post">
+    <input type="hidden" name="azione" value="password">
+    <div class="form-group">
+      <label class="form-label">Password attuale</label>
+      <input class="form-control" type="password" name="vecchia_password" autocomplete="current-password" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nuova password</label>
+      <input class="form-control" type="password" name="nuova_password" autocomplete="new-password" minlength="8">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Conferma nuova password</label>
+      <input class="form-control" type="password" name="conferma_password" autocomplete="new-password" minlength="8">
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">🔒 Aggiorna password</button>
+  </form>
+</div>
+
+<div style="text-align:center;margin-top:.5rem">
+  <a href="{{ url_for('auth.logout') }}" class="btn btn-danger">🚪 Esci dall'app</a>
+</div>
+
+{% endblock %}

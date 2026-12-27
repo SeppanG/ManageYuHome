@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}Sicurezza di {{ u.nome }} — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">🔐 Sicurezza — {{ u.nome }}</div>
+  <a href="{{ url_for('auth.utenti') }}" class="btn btn-secondary">← Famiglia</a>
+</div>
+
+<!-- RIEPILOGO + ESTROMISSIONE -->
+<div class="card">
+  <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.6rem">
+    <span class="badge badge-{% if u.ruolo=='admin' %}danger{% else %}info{% endif %}">{{ u.ruolo }}</span>
+    <span class="badge badge-{% if u.attivo %}success{% else %}normal{% endif %}">{% if u.attivo %}attivo{% else %}disattivato{% endif %}</span>
+    <span class="badge badge-{% if u.totp_attivo %}success{% else %}normal{% endif %}">🔐 2FA {% if u.totp_attivo %}on{% else %}off{% endif %}</span>
+    <span class="badge badge-{% if passkeys %}success{% else %}normal{% endif %}">🔑 {{ passkeys|length }} passkey</span>
+  </div>
+  <div class="text-muted" style="font-size:.82rem;margin-bottom:.8rem">
+    @{{ u.username }}{% if u.ultimo_accesso %} · ultimo accesso {{ u.ultimo_accesso[:16] }}{% endif %}
+    {% if u.totp_attivo %} · codici di emergenza rimasti: {{ backup }}{% endif %}
+  </div>
+  <form method="post" action="{{ url_for('auth.admin_disconnetti', uid=u.id) }}"
+        onsubmit='return confirm({{ ("Disconnettere " ~ u.nome ~ " da tutti i dispositivi? Dovrà accedere di nuovo.")|tojson }})'>
+    <button type="submit" class="btn btn-warning btn-block">🚪 Disconnetti da tutti i dispositivi</button>
+  </form>
+  <div class="text-muted" style="font-size:.78rem;margin-top:.4rem">
+    Chiude subito tutte le sessioni aperte (telefono, PC, tablet). Per chi ha perso un dispositivo, revoca anche la sua passkey qui sotto.
+  </div>
+</div>
+
+<!-- PASSKEY -->
+<div class="card">
+  <div class="card-header"><div class="card-title">🔑 Passkey registrate</div></div>
+  {% if passkeys %}
+    {% for k in passkeys %}
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-top:1px solid var(--bordo);font-size:.88rem">
+        <div style="flex:1;min-width:0">
+          <div>🔑 {{ k.nome }}{% if k.sincronizzabile %} <span class="badge badge-info">sincronizzata</span>{% endif %}</div>
+          <div class="text-muted" style="font-size:.75rem">
+            aggiunta il {{ k.creato_il[:10] }}{% if k.ultimo_uso %} · ultimo uso {{ k.ultimo_uso[:16] }}{% else %} · mai usata{% endif %}
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('auth.admin_revoca_passkey', uid=u.id, pid=k.id) }}"
+              onsubmit='return confirm({{ ("Revocare la passkey «" ~ k.nome ~ "»? L\'utente verrà anche disconnesso da tutti i dispositivi.")|tojson }})'>
+          <button type="submit" class="btn btn-sm btn-danger">⛔ Revoca</button>
+        </form>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="text-muted" style="font-size:.85rem">Nessuna passkey registrata.</div>
+  {% endif %}
+  <div class="text-muted" style="font-size:.78rem;margin-top:.6rem">
+    Le passkey le crea l'utente stesso dal proprio Profilo, su ogni telefono o PC. Una passkey revocata non permette più l'accesso.
+  </div>
+</div>
+
+<!-- DISPOSITIVI FIDATI -->
+<div class="card">
+  <div class="card-header"><div class="card-title">💻 Dispositivi fidati (senza codice 2FA)</div></div>
+  {% if dispositivi %}
+    {% for d in dispositivi %}
+      <div style="display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-top:1px solid var(--bordo);font-size:.88rem">
+        <div style="flex:1;min-width:0">
+          <div>{{ d.nome }}</div>
+          <div class="text-muted" style="font-size:.75rem">
+            dal {{ d.creato_il[:10] }}{% if d.ultimo_uso %} · ultimo uso {{ d.ultimo_uso[:16] }}{% endif %}{% if d.ip %} · IP {{ d.ip }}{% endif %} · scade {{ d.scade_il[:10] }}
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('auth.admin_revoca_dispositivo', uid=u.id, did=d.id) }}"
+              onsubmit='return confirm({{ "Revocare questo dispositivo? L\'utente verrà anche disconnesso da tutti i dispositivi."|tojson }})'>
+          <button type="submit" class="btn btn-sm btn-danger">⛔ Revoca</button>
+        </form>
+      </div>
+    {% endfor %}
+    <form method="post" action="{{ url_for('auth.admin_revoca_dispositivi', uid=u.id) }}" style="margin-top:.6rem"
+          onsubmit='return confirm({{ ("Revocare tutti i dispositivi fidati di " ~ u.nome ~ "?")|tojson }})'>
+      <button type="submit" class="btn btn-sm btn-secondary">Revoca tutti</button>
+    </form>
+  {% else %}
+    <div class="text-muted" style="font-size:.85rem">Nessun dispositivo fidato.</div>
+  {% endif %}
+</div>
+
+<!-- RESET -->
+{% if u.totp_attivo or passkeys %}
+<div class="card">
+  <div class="card-header"><div class="card-title">🔓 Recupero</div></div>
+  <p class="text-muted" style="font-size:.85rem;margin-top:0">
+    Se l'utente ha perso telefono e codici di emergenza: rimuove 2FA, passkey e dispositivi fidati e lo disconnette.
+    Dovrà riattivare tutto dal proprio Profilo.
+  </p>
+  <form method="post" action="{{ url_for('auth.reset_2fa_utente', uid=u.id) }}"
+        onsubmit='return confirm({{ ("Rimuovere 2FA e passkey di " ~ u.nome ~ "?")|tojson }})'>
+    <button type="submit" class="btn btn-danger btn-block">🔓 Reset 2FA e passkey</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- REGISTRO -->
+<div class="card">
+  <div class="card-header"><div class="card-title">📜 Registro eventi</div></div>
+  {% if eventi %}
+    {% for e in eventi %}
+      <div style="padding:.4rem 0;border-top:1px solid var(--bordo);font-size:.83rem">
+        <div>{{ etichette.get(e.azione, e.azione) }}{% if e.dettaglio %} — <span class="text-muted">{{ e.dettaglio }}</span>{% endif %}</div>
+        <div class="text-muted" style="font-size:.74rem">{{ e.creato_il[:16] }}{% if e.da_nome %} · da {{ e.da_nome }}{% endif %}</div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="text-muted" style="font-size:.85rem">Nessun evento registrato.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

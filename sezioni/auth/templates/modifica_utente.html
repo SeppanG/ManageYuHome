@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Modifica {{ u.nome }} — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">✏️ Modifica {{ u.nome }}</div>
+  <a href="{{ url_for('auth.utenti') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="card">
+  <form method="post">
+
+    <div class="form-group">
+      <label class="form-label">Nome visualizzato</label>
+      <input class="form-control" type="text" name="nome"
+             value="{{ u.nome }}" required>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Username</label>
+      <input class="form-control" type="text" value="{{ u.username }}" disabled>
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+        Lo username non è modificabile.
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Ruolo</label>
+      <select class="form-control" name="ruolo"
+              {% if u.username == 'admin' %}disabled{% endif %}>
+        <option value="membro"  {% if u.ruolo=='membro'  %}selected{% endif %}>👨‍👩‍👧 Membro</option>
+        <option value="admin"   {% if u.ruolo=='admin'   %}selected{% endif %}>👑 Admin</option>
+        <option value="ospite"  {% if u.ruolo=='ospite'  %}selected{% endif %}>👁 Ospite</option>
+      </select>
+      {% if u.username == 'admin' %}
+        <input type="hidden" name="ruolo" value="admin">
+        <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+          Il ruolo dell'amministratore non è modificabile.
+        </div>
+      {% endif %}
+    </div>
+
+    <hr style="margin:1rem 0;border-color:var(--bordo)">
+
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-control" type="email" name="email"
+             value="{{ u.email or '' }}" placeholder="nome@esempio.com">
+      {% if u.email and u.email.endswith('@provvisoria.invalid') %}
+        <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+          ⚠️ Indirizzo provvisorio — aggiorna con l'email reale per ricevere le notifiche.
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Telefono</label>
+      <input class="form-control" type="tel" name="telefono"
+             value="{{ u.telefono or '' }}" placeholder="+39 333 1234567">
+    </div>
+
+    <div class="text-muted" style="font-size:.78rem;margin-bottom:1rem">
+      🔒 La password non è modificabile da qui — ogni utente la gestisce dal proprio profilo.
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva modifiche</button>
+  </form>
+</div>
+
+{% endblock %}

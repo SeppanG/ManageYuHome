@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Modifica' if record else 'Importa' }} documento A4 — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    {% if record %}✏️ Modifica documento A4{% else %}{{ modi[modo].icona }} {{ modi[modo].titolo }}{% endif %}
+  </div>
+  <a href="{{ url_for('beni.dettaglio', id=bene.id) if bene else url_for('documenti.index') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="card">
+  <form method="post" enctype="multipart/form-data" id="form-a4">
+    {% if not record %}<input type="hidden" name="modo" value="{{ modo }}">{% endif %}
+    {% if bene %}
+    <input type="hidden" name="bene_id" value="{{ bene.id }}">
+    <div class="text-muted" style="font-size:.85rem;margin-bottom:.6rem">
+      🧰 Documento del bene: <strong>{{ bene.nome }}</strong> (categoria Materiale e varie)
+    </div>
+    {% endif %}
+
+    {% if record %}
+    <div class="form-group">
+      <a class="btn btn-sm btn-secondary" target="_blank"
+         href="{{ url_for('documenti.a4_vedi', id=record.id) }}">📄 Apri PDF ({{ record.n_pagine or '?' }} pag.)</a>
+      <div class="text-muted" style="font-size:.78rem;margin-top:.3rem">
+        Per sostituire il file, elimina il documento e importalo di nuovo.
+      </div>
+    </div>
+    {% else %}
+    <div class="form-group">
+      <label class="form-label">
+        {% if modo == 'pdf' %}File PDF *{% elif modo == 'multi' %}Foto delle pagine * (in ordine){% else %}Foto o scansione *{% endif %}
+      </label>
+      <input class="form-control" type="file" name="file" id="campo-file" required
+             {% if modo == 'pdf' %}accept="application/pdf"{% else %}accept="image/*"{% endif %}
+             {% if modo == 'multi' %}multiple{% endif %}>
+      <div class="text-muted" id="file-stato" style="font-size:.78rem;margin-top:.3rem">
+        {% if modo == 'pdf' %}Max 12 MB. Il PDF viene archiviato così com'è.
+        {% elif modo == 'multi' %}Puoi selezionare più foto insieme: una pagina A4 per foto, nell'ordine scelto. Le foto vengono ridotte prima dell'invio.
+        {% else %}Dal telefono puoi scattare direttamente. La foto viene ridotta prima dell'invio.{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Categoria *</label>
+        <select class="form-control" name="categoria" id="campo-categoria" required>
+          {% for k, c in categorie.items() %}
+          <option value="{{ k }}" {% if categoria_selezionata == k %}selected{% endif %} {% if bene and k != 'materiale' %}disabled{% endif %}>{{ c.icona }} {{ c.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo *</label>
+        <select class="form-control" name="tipo" id="campo-tipo" required></select>
+      </div>
+    </div>
+
+    <div class="form-group" id="blocco-gruppo" style="display:none">
+      <label class="form-label">Bene collegato</label>
+      <select class="form-control" name="gruppo_id">
+        <option value="">— Nessuno —</option>
+        {% for g in gruppi %}
+        <option value="{{ g.id }}" {% if record and record.gruppo_id == g.id %}selected{% endif %}>{{ g.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Titolare *</label>
+        <input class="form-control" type="text" name="titolare" list="titolari-list" required
+               value="{{ record.titolare if record else (bene.nome if bene else '') }}" placeholder="es. Mario Rossi oppure Famiglia">
+        <datalist id="titolari-list">
+          {% for t in titolari_esistenti %}<option value="{{ t }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Numero / riferimento</label>
+        <input class="form-control" type="text" name="numero" value="{{ record.numero if record and record.numero else '' }}">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Data documento</label>
+        <input class="form-control" type="date" name="data_rilascio" value="{{ record.data_rilascio if record and record.data_rilascio else '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Data scadenza</label>
+        <input class="form-control" type="date" name="data_scadenza" value="{{ record.data_scadenza if record and record.data_scadenza else '' }}">
+        <div class="text-muted" style="font-size:.78rem">Vuota se non scade (compare negli avvisi se compilata)</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Proprietario (utente registrato)</label>
+      <select class="form-control" name="titolare_id">
+        <option value="">— Nessuno / non registrato —</option>
+        {% for u in utenti %}
+        <option value="{{ u.id }}" {% if record and record.titolare_id == u.id %}selected{% endif %}>{{ u.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Note</label>
+      <textarea class="form-control" name="note" rows="2">{{ record.note if record and record.note else '' }}</textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var TIPI = {{ tipi_per_categoria | tojson }};
+  var tipoCorrente = {{ (record.tipo if record else '') | tojson }};
+  var selCat = document.getElementById('campo-categoria');
+  var selTipo = document.getElementById('campo-tipo');
+  var bloccoGruppo = document.getElementById('blocco-gruppo');
+
+  function aggiorna() {
+    var cat = selCat.value;
+    selTipo.innerHTML = '';
+    (TIPI[cat] || ['Altro']).forEach(function (t) {
+      var o = document.createElement('option');
+      o.value = t; o.textContent = t;
+      if (t === tipoCorrente) o.selected = true;
+      selTipo.appendChild(o);
+    });
+    bloccoGruppo.style.display = (cat === 'fiscale') ? '' : 'none';
+  }
+  selCat.addEventListener('change', function () { tipoCorrente = ''; aggiorna(); });
+  aggiorna();
+
+  // Riduce le foto (lato max 2400 px, JPEG 0.85) prima dell'invio: il server
+  // accetta richieste fino a 12 MB e le foto del telefono sono spesso piu' grandi.
+  var inp = document.getElementById('campo-file');
+  var stato = document.getElementById('file-stato');
+  if (!inp || inp.accept !== 'image/*') return;
+  inp.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(inp.files);
+    if (!files.length) return;
+    stato.textContent = 'Preparo ' + files.length + ' foto…';
+    var dt = new DataTransfer();
+    var fatti = 0;
+    var risultati = new Array(files.length);
+    files.forEach(function (f, i) {
+      var img = new Image();
+      var url = URL.createObjectURL(f);
+      img.onload = function () {
+        var s = Math.min(1, 2400 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) {
+          risultati[i] = new File([b], 'pagina' + (i + 1) + '.jpg', { type: 'image/jpeg' });
+          URL.revokeObjectURL(url);
+          if (++fatti === files.length) {
+            risultati.forEach(function (r) { dt.items.add(r); });
+            inp.files = dt.files;
+            stato.textContent = files.length + ' foto pronte.';
+          }
+        }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { stato.textContent = 'Impossibile leggere una delle foto.'; };
+      img.src = url;
+    });
+  });
+})();
+</script>
+{% endblock %}

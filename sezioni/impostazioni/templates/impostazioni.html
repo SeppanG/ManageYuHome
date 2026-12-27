@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Impostazioni — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">⚙️ Impostazioni</div>
+</div>
+
+<!-- Indice: salta direttamente al gruppo -->
+<div class="d-flex impostazioni-indice" style="gap:.4rem;flex-wrap:wrap;margin-bottom:1rem">
+  <a href="#generale" class="btn btn-sm btn-secondary">🏠 Generale</a>
+  <a href="#moduli" class="btn btn-sm btn-secondary">🧩 Moduli attivi</a>
+  <a href="#email" class="btn btn-sm btn-secondary">✉️ Email</a>
+  {% if modulo_attivo('aree') %}
+  <a href="#notifiche-scadenze" class="btn btn-sm btn-secondary">🗓️ Notifiche scadenze</a>
+  {% endif %}
+  {% if modulo_attivo('documenti') %}
+  <a href="#preavviso-documenti" class="btn btn-sm btn-secondary">📄 Preavviso documenti</a>
+  {% endif %}
+</div>
+
+<section id="generale" class="impostazioni-gruppo">
+  <h2 class="impostazioni-gruppo-titolo">🏠 Generale</h2>
+  {% include '_sez_generale.html' %}
+</section>
+
+<section id="moduli" class="impostazioni-gruppo">
+  <h2 class="impostazioni-gruppo-titolo">🧩 Moduli attivi</h2>
+  {% include '_sez_moduli.html' %}
+</section>
+
+<section id="email" class="impostazioni-gruppo">
+  <h2 class="impostazioni-gruppo-titolo">✉️ Email</h2>
+  {% include '_sez_email.html' %}
+</section>
+
+{% if modulo_attivo('aree') %}
+<section id="notifiche-scadenze" class="impostazioni-gruppo">
+  <h2 class="impostazioni-gruppo-titolo">🗓️ Notifiche scadenze</h2>
+  {% include '_sez_scadenze.html' %}
+</section>
+{% endif %}
+
+{% if modulo_attivo('documenti') %}
+<section id="preavviso-documenti" class="impostazioni-gruppo">
+  <h2 class="impostazioni-gruppo-titolo">📄 Preavviso scadenze documenti</h2>
+  {% include '_sez_documenti.html' %}
+</section>
+{% endif %}
+
+{% endblock %}

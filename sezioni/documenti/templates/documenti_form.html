@@ -1,0 +1,1250 @@
+{% extends 'base.html' %}
+{% block title %}{% if record %}Modifica{% else %}Nuovo{% endif %} documento — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">📄 {% if record %}Modifica documento{% else %}Nuovo documento{% endif %}</div>
+  <a href="{{ url_for('documenti.index') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="card">
+  <form method="post" id="form-documento">
+    <input type="hidden" id="campo-documento-id" value="{{ record.id if record else '' }}">
+
+    <!-- ── 0. CATEGORIA (determina in quale gruppo dell'hub Aree comparirà) ── -->
+    <div class="form-group">
+      <label class="form-label">Categoria *</label>
+      <select class="form-control" name="categoria" id="campo-categoria" required>
+        {% for chiave, info in categorie.items() %}
+        <option value="{{ chiave }}" {% if categoria_selezionata == chiave %}selected{% endif %}>{{ info.icona }} {{ info.label }}</option>
+        {% endfor %}
+      </select>
+      <div class="text-muted" style="font-size:.78rem">
+        Personale → gruppo Documenti · Sanitario → Documentazione Sanitaria · Fiscale → per bene (casa/auto/moto...)
+      </div>
+    </div>
+
+    <!-- ── 0bis. BENE (solo per categoria Fiscale) — riusa i Gruppi di Pagamenti ── -->
+    <div class="form-group" id="blocco-gruppo-fiscale" style="display:none">
+      <label class="form-label">Bene collegato</label>
+      <select class="form-control" name="gruppo_id" id="campo-gruppo">
+        <option value="">— Nessuno / generico —</option>
+        {% for g in gruppi %}
+        <option value="{{ g.id }}" {% if record and record.gruppo_id == g.id %}selected{% endif %}>{{ g.icona }} {{ g.nome }}</option>
+        {% endfor %}
+      </select>
+      <div class="text-muted" style="font-size:.78rem">
+        Sono gli stessi gruppi (auto, casa, moto...) già usati in Contabilità · Pagamenti.
+        Se manca quello che ti serve, creane uno da Pagamenti → 📁 Gruppi.
+      </div>
+    </div>
+
+    <!-- ── 1. TIPO DOCUMENTO (va scelto prima di tutto) ── -->
+    <div class="form-group">
+      <label class="form-label">Tipo documento *</label>
+      <select class="form-control" name="tipo" id="campo-tipo" required>
+        {% if not record %}<option value="" selected disabled>— Seleziona il tipo di documento —</option>{% endif %}
+        {% for t in tipi %}
+        <option value="{{ t }}" {% if record and record.tipo == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+      {% if not record %}
+      <div class="text-muted" style="font-size:.78rem">Seleziona il tipo per poter acquisire le foto.</div>
+      {% endif %}
+    </div>
+
+    <!-- ── 1bis. TIPO PERSONALIZZATO (solo se "Altro" è selezionato) ── -->
+    <div class="form-group" id="blocco-tipo-altro" style="display:none">
+      <label class="form-label">Specifica il tipo *</label>
+      <input type="text" class="form-control" id="campo-tipo-altro-testo"
+             placeholder="Es. Tessera Autobus, APT, Patente Muletto...">
+    </div>
+
+    <!-- ── 1ter. CARICA DA PDF (fronte/retro in un colpo solo) ──────────
+         Un PDF a 1-2 pagine (es. libretto di circolazione) riempie
+         direttamente foto fronte/retro, riusando tutto il resto (OCR,
+         versioni, stampa cumulativa) esattamente come una foto scattata.
+         Per PDF con più pagine, o più PDF collegati allo stesso documento,
+         si usa invece la sezione "Allegati PDF" più sotto. ── -->
+    <div class="form-group" id="blocco-pdf-fronte-retro">
+      <label class="form-label">Oppure carica un PDF (fronte/retro)</label>
+      <div class="d-flex" style="gap:.5rem">
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-pdf-fronte-retro">📄 Carica da PDF</button>
+      </div>
+      <div class="text-muted" id="pdf-fronte-retro-stato" style="font-size:.78rem;margin-top:.35rem"></div>
+      <div class="text-muted" style="font-size:.78rem">
+        Un PDF a 1 pagina viene usato come fronte, uno a 2 pagine come fronte + retro
+        (pagina 1 → fronte, pagina 2 → retro). Per PDF con più pagine, o per allegare più
+        file PDF allo stesso documento (es. referti medici, contratto d'affitto,
+        documentazione dell'abitazione), usa la sezione "Allegati PDF" più sotto
+        (disponibile dopo il primo salvataggio).
+      </div>
+    </div>
+    <input type="file" id="input-pdf-fronte-retro-file" accept="application/pdf" style="display:none">
+
+    <!-- ── 2. FOTO FRONTE ── -->
+    <div class="foto-slot">
+      <label class="form-label">Foto fronte {% if not record %}*{% endif %}</label>
+      <div class="foto-anteprima" id="anteprima-fronte">
+        {% if record and record.file_fronte %}
+          <img src="{{ url_for('documenti.file', id=record.id, lato='fronte') }}" alt="fronte attuale">
+        {% else %}
+          <div class="foto-placeholder">Nessuna immagine</div>
+        {% endif %}
+      </div>
+      <div class="d-flex" style="gap:.5rem">
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-fronte-file" onclick="documentiFoto.apri('fronte', false)">📁 Scegli file</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-fronte-cam" onclick="documentiFoto.apri('fronte', true)">📷 Scatta foto</button>
+      </div>
+      <input type="hidden" name="fronte_b64" id="input-fronte_b64">
+    </div>
+
+    <!-- ── 3. FOTO RETRO ── -->
+    <div class="foto-slot">
+      <label class="form-label">Foto retro {% if not record %}*{% endif %}</label>
+      <div class="foto-anteprima" id="anteprima-retro">
+        {% if record and record.file_retro %}
+          <img src="{{ url_for('documenti.file', id=record.id, lato='retro') }}" alt="retro attuale">
+        {% else %}
+          <div class="foto-placeholder">Nessuna immagine</div>
+        {% endif %}
+      </div>
+      <div class="d-flex" style="gap:.5rem">
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-retro-file" onclick="documentiFoto.apri('retro', false)">📁 Scegli file</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-retro-cam" onclick="documentiFoto.apri('retro', true)">📷 Scatta foto</button>
+      </div>
+      <input type="hidden" name="retro_b64" id="input-retro_b64">
+    </div>
+
+    <!-- ── LETTURA AUTOMATICA (solo se il tipo non è "Altro") ── -->
+    <div class="form-group" id="blocco-leggi-dati" style="display:none">
+      <button type="button" class="btn btn-secondary btn-block" id="btn-leggi-dati">🔍 Leggi dati dal documento (fronte + retro)</button>
+      <div class="text-muted" id="leggi-dati-stato" style="font-size:.78rem;margin-top:.35rem"></div>
+    </div>
+
+    <!-- ── 4. DATI DA VERIFICARE (si abilitano dopo le foto) ── -->
+    <fieldset id="dati-documento" style="border:none;padding:0;margin:0">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Titolare *</label>
+          <input class="form-control" type="text" name="titolare" list="titolari-list"
+                 value="{{ record.titolare if record else '' }}" required
+                 placeholder="es. Mario Rossi">
+          <datalist id="titolari-list">
+            {% for t in titolari_esistenti %}<option value="{{ t }}">{% endfor %}
+          </datalist>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Numero documento</label>
+          <input class="form-control" type="text" name="numero"
+                 value="{{ record.numero if record and record.numero else '' }}">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Data rilascio</label>
+          <input class="form-control" type="date" name="data_rilascio"
+                 value="{{ record.data_rilascio if record and record.data_rilascio else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Data scadenza</label>
+          <input class="form-control" type="date" name="data_scadenza"
+                 value="{{ record.data_scadenza if record and record.data_scadenza else '' }}">
+          <div class="text-muted" style="font-size:.78rem">Lascia vuoto se il documento non scade</div>
+        </div>
+      </div>
+
+      <!-- ── 5. PROPRIETARIO + NOTE + SALVA ── -->
+      <div class="form-group">
+        <label class="form-label">Proprietario (utente registrato)</label>
+        <select class="form-control" name="titolare_id">
+          <option value="">— Nessuno / non registrato —</option>
+          {% for u in utenti %}
+          <option value="{{ u.id }}" {% if record and record.titolare_id == u.id %}selected{% endif %}>{{ u.nome }}</option>
+          {% endfor %}
+        </select>
+        <div class="text-muted" style="font-size:.78rem">
+          Se selezionato, l'email di avviso scadenza verrà inviata anche a questo utente.
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Note</label>
+        <textarea class="form-control" name="note" rows="2">{{ record.note if record and record.note else '' }}</textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+    </fieldset>
+    <div class="text-muted" id="dati-bloccati-msg" style="font-size:.78rem;margin-top:.5rem"></div>
+  </form>
+</div>
+
+{% if record and versioni %}
+<!-- ── VERSIONI PRECEDENTI (archiviate, non cestinate) ──────────────── -->
+<details class="versioni-box">
+  <summary>🗄️ Versioni precedenti ({{ versioni | length }})</summary>
+  <div class="text-muted" style="font-size:.78rem;margin-bottom:.6rem">
+    Ogni volta che carichi una nuova foto, quella precedente viene conservata qui invece di
+    essere cancellata — si tengono al massimo le ultime 3 versioni.
+  </div>
+  {% for v in versioni %}
+  <div class="versione-riga">
+    <div class="versione-info">
+      <div class="fw-bold" style="font-size:.85rem">{{ v.tipo }} — {{ v.titolare }}</div>
+      <div class="text-muted" style="font-size:.78rem">
+        Sostituita il {{ v.archiviato_il | data_it }}
+        {% if v.numero %} · N. {{ v.numero }}{% endif %}
+        {% if v.data_scadenza %} · scadenza {{ v.data_scadenza | data_it }}{% endif %}
+      </div>
+    </div>
+    <div class="versione-foto">
+      {% if v.file_fronte %}
+      <a href="{{ url_for('documenti.versione_file', id=v.id, lato='fronte') }}" target="_blank" rel="noopener">
+        <img src="{{ url_for('documenti.versione_file', id=v.id, lato='fronte') }}" alt="fronte versione precedente">
+      </a>
+      {% endif %}
+      {% if v.file_retro %}
+      <a href="{{ url_for('documenti.versione_file', id=v.id, lato='retro') }}" target="_blank" rel="noopener">
+        <img src="{{ url_for('documenti.versione_file', id=v.id, lato='retro') }}" alt="retro versione precedente">
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</details>
+{% endif %}
+
+{% if record %}
+<!-- ── ALLEGATI PDF (documenti multipagina, o più file per lo stesso
+     documento: es. più referti di una diagnosi, contratto d'affitto,
+     documentazione dell'abitazione) ─────────────────────────────────── -->
+<div class="card" style="margin-top:1rem">
+  <div class="fw-bold" style="margin-bottom:.5rem">📎 Allegati PDF</div>
+  <div class="text-muted" style="font-size:.78rem;margin-bottom:.75rem">
+    Per PDF multipagina dove fronte/retro non ha senso, o per più file collegati a questo
+    documento — es. più referti della stessa diagnosi, pagine del contratto d'affitto o
+    della documentazione dell'abitazione. I PDF restano interi (nessuna conversione).
+  </div>
+
+  {% if allegati %}
+  <div class="versioni-box" style="margin-bottom:.75rem">
+    {% for a in allegati %}
+    <div class="versione-riga">
+      <div class="versione-info">
+        <a href="{{ url_for('documenti.allegato_file', id=a.id) }}" target="_blank" rel="noopener">
+          📄 {{ a.nome_originale or 'documento.pdf' }}
+        </a>
+        <div class="text-muted" style="font-size:.78rem">Caricato il {{ a.caricato_il | data_it }}</div>
+      </div>
+      <form method="post" action="{{ url_for('documenti.allegato_elimina', id=a.id) }}"
+            onsubmit="return confirm('Eliminare questo allegato PDF?');">
+        <button type="submit" class="btn btn-sm btn-secondary">🗑️ Elimina</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-muted" style="font-size:.85rem;margin-bottom:.75rem">Nessun allegato PDF ancora caricato.</div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('documenti.allegato_carica') }}" enctype="multipart/form-data">
+    <input type="hidden" name="documento_id" value="{{ record.id }}">
+    <input type="file" name="pdf" accept="application/pdf" multiple required>
+    <button type="submit" class="btn btn-sm btn-secondary" style="margin-top:.5rem">⬆️ Carica allegato/i PDF</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- ── MODALE FOTOCAMERA CON RIQUADRO GUIDA ─────────────────────────── -->
+<div class="modal-overlay camera-modal" id="camera-modal">
+  <div class="modal-box">
+    <div class="modal-title">📷 Inquadra il documento</div>
+    <div class="camera-video-wrap">
+      <video id="camera-video" autoplay playsinline muted></video>
+      <div class="camera-guida"></div>
+    </div>
+    <div class="text-muted" style="font-size:.78rem;margin-bottom:.6rem">
+      Allinea il documento dentro al riquadro tratteggiato, il più vicino possibile ai bordi, poi
+      scatta. È solo una guida: puoi comunque correggere il ritaglio dopo.
+    </div>
+    <div class="d-flex" style="gap:.5rem">
+      <button type="button" class="btn btn-secondary" id="camera-annulla" style="flex:1">Annulla</button>
+      <button type="button" class="btn btn-primary" id="camera-scatta" style="flex:1">📸 Scatta</button>
+    </div>
+  </div>
+</div>
+<canvas id="camera-canvas-scatto" style="display:none"></canvas>
+
+<!-- ── MODALE RITAGLIO / CALIBRAZIONE FOTO ─────────────────────────── -->
+<div class="modal-overlay crop-modal" id="crop-modal">
+  <div class="modal-box">
+    <div class="modal-title">✂️ Ritaglia e raddrizza</div>
+    <div class="crop-toolbar">
+      <button type="button" class="btn btn-secondary crop-btn-rotazione" id="crop-ruota-sx">⟲ 90°</button>
+      <button type="button" class="btn btn-secondary crop-btn-rotazione" id="crop-ruota-dx">⟳ 90°</button>
+    </div>
+    <div class="crop-toolbar">
+      <label for="crop-angolo">Raddrizza</label>
+      <input type="range" id="crop-angolo" min="-12" max="12" step="0.5" value="0">
+    </div>
+    <div class="crop-toolbar">
+      <label for="crop-luminosita">☀️ Luminosità</label>
+      <input type="range" id="crop-luminosita" min="50" max="200" step="5" value="100">
+      <button type="button" class="btn btn-secondary" id="crop-reset-luce"
+              title="Reimposta luminosità e contrasto" style="padding:.55rem .8rem">↺</button>
+    </div>
+    <div class="crop-toolbar">
+      <label for="crop-contrasto">◑ Contrasto</label>
+      <input type="range" id="crop-contrasto" min="50" max="200" step="5" value="100">
+    </div>
+    <div class="crop-canvas-wrap">
+      <canvas id="crop-canvas"></canvas>
+    </div>
+    <div class="text-muted" id="crop-stato-rilevamento" style="font-size:.78rem;margin:.5rem 0"></div>
+    <div class="text-muted" style="font-size:.78rem;margin-bottom:.6rem">
+      I bordi del documento vengono rilevati automaticamente. Trascina un angolo per correggerlo
+      dove serve, trascina al centro per spostare tutta l'area selezionata.
+    </div>
+    <div class="d-flex" style="gap:.5rem;margin-bottom:.5rem">
+      <button type="button" class="btn btn-secondary" id="crop-rileva" style="flex:1">🔍 Rileva di nuovo</button>
+      <button type="button" class="btn btn-secondary" id="crop-foto-intera" style="flex:1">📄 Foto intera</button>
+    </div>
+    <div class="d-flex" style="gap:.5rem">
+      <button type="button" class="btn btn-secondary" id="crop-annulla" style="flex:1">Annulla</button>
+      <button type="button" class="btn btn-primary" id="crop-conferma" style="flex:1">✓ Usa questa foto</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="crop-input-file" accept="image/*" style="display:none">
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Categoria → ripopola Tipo documento + mostra/nasconde il Bene (Fiscale) ──
+(function () {
+  var TIPI_PER_CATEGORIA = {{ tipi_per_categoria | tojson }};
+  var TIPO_RECORD = {{ (record.tipo | tojson) if record else 'null' }};
+  var campoCategoria = document.getElementById('campo-categoria');
+  var campoTipoSel   = document.getElementById('campo-tipo');
+  var blocccoGruppo  = document.getElementById('blocco-gruppo-fiscale');
+  var bloccoTipoAltro     = document.getElementById('blocco-tipo-altro');
+  var campoTipoAltroTesto = document.getElementById('campo-tipo-altro-testo');
+
+  function aggiornaBloccoGruppo() {
+    blocccoGruppo.style.display = (campoCategoria.value === 'fiscale') ? '' : 'none';
+  }
+
+  // "Altro" nell'elenco Tipo documento apre un campo libero dove scrivere un
+  // tipo non previsto (es. "Tessera Autobus", "APT", "Patente Muletto"): alla
+  // conferma del form (vedi sotto) il testo libero prende il posto di
+  // "Altro" come valore effettivo salvato.
+  function aggiornaVisibilitaTipoAltro() {
+    bloccoTipoAltro.style.display = (campoTipoSel.value === 'Altro') ? '' : 'none';
+  }
+
+  function ripopolaTipo() {
+    var lista = TIPI_PER_CATEGORIA[campoCategoria.value] || [];
+    campoTipoSel.innerHTML = '';
+    lista.forEach(function (t) {
+      var opt = document.createElement('option');
+      opt.value = t;
+      opt.textContent = t;
+      campoTipoSel.appendChild(opt);
+    });
+    campoTipoAltroTesto.value = '';   // il tipo personalizzato non è più valido per la nuova categoria
+    aggiornaVisibilitaTipoAltro();
+    if (typeof window.documentiAggiornaGating === 'function') window.documentiAggiornaGating();
+  }
+
+  campoCategoria.addEventListener('change', function () {
+    aggiornaBloccoGruppo();
+    ripopolaTipo();   // al cambio di categoria il Tipo non è più valido: si riparte da capo
+  });
+
+  campoTipoSel.addEventListener('change', aggiornaVisibilitaTipoAltro);
+
+  // Se il documento (in modifica) ha un tipo che non compare fra le opzioni
+  // standard della sua categoria, era stato scritto a mano: si riseleziona
+  // "Altro" e si precompila il testo libero con quel valore.
+  if (TIPO_RECORD && campoTipoSel.value !== TIPO_RECORD) {
+    campoTipoSel.value = 'Altro';
+    campoTipoAltroTesto.value = TIPO_RECORD;
+  }
+  aggiornaVisibilitaTipoAltro();
+
+  aggiornaBloccoGruppo();   // stato iniziale coerente col valore già selezionato dal server
+
+  document.getElementById('form-documento').addEventListener('submit', function (ev) {
+    if (campoTipoSel.value !== 'Altro') return;
+    var testo = campoTipoAltroTesto.value.trim();
+    if (!testo) {
+      ev.preventDefault();
+      campoTipoAltroTesto.focus();
+      return;
+    }
+    // Il <select> può assumere solo un valore fra le sue <option>: se non
+    // esiste già un'opzione col testo scritto a mano, la si aggiunge al volo
+    // e la si seleziona, così il form invia il tipo personalizzato al posto
+    // della semplice etichetta "Altro".
+    var opt = null;
+    for (var i = 0; i < campoTipoSel.options.length; i++) {
+      if (campoTipoSel.options[i].value === testo) { opt = campoTipoSel.options[i]; break; }
+    }
+    if (!opt) {
+      opt = document.createElement('option');
+      opt.value = testo;
+      opt.textContent = testo;
+      campoTipoSel.appendChild(opt);
+    }
+    campoTipoSel.value = testo;
+  });
+})();
+
+// ── Caricamento pigro di opencv.js + jscanify (solo quando serve davvero,
+// cioè al primo utilizzo dello strumento foto) ────────────────────────────
+// Le due librerie sono ospitate qui in locale (static/js/) e non su un CDN
+// esterno, perché la Content-Security-Policy dell'app permette solo script
+// dalla stessa origine. Servono per riconoscere da sole i 4 angoli del
+// documento nella foto e correggerne la prospettiva (come le app di
+// scansione): se per qualche motivo non si caricano, lo strumento resta
+// comunque utilizzabile con un ritaglio rettangolare manuale, come prima.
+var caricaOpenCv = (function () {
+  var promessa = null;
+
+  function caricaJscanify(resolve) {
+    var s2 = document.createElement('script');
+    s2.src = "{{ url_for('static', filename='js/jscanify.js') }}";
+    s2.onerror = function () { resolve(false); };
+    s2.onload = function () { resolve(!!window.jscanify); };
+    document.head.appendChild(s2);
+  }
+
+  function tenta() {
+    return new Promise(function (resolve) {
+      var s1 = document.createElement('script');
+      s1.src = "{{ url_for('static', filename='js/opencv.js') }}";
+      s1.onerror = function () { resolve(false); };
+      s1.onload = function () {
+        if (!window.cv) { resolve(false); return; }
+        // Questa build (asm.js, non WebAssembly) può finire di inizializzarsi
+        // in modo SINCRONO durante l'esecuzione dello script stesso: agganciare
+        // 'onRuntimeInitialized' qui, dopo che lo script è già girato, rischia
+        // di perdere per sempre il momento in cui scatterebbe. 'cv.then(...)'
+        // invece è pensato apposta per questo: se è già pronta chiama subito,
+        // altrimenti aspetta — nessuna corsa critica.
+        if (typeof cv.then === 'function') {
+          cv.then(function () { caricaJscanify(resolve); });
+        } else {
+          resolve(false);
+        }
+      };
+      document.head.appendChild(s1);
+    });
+  }
+
+  return function () {
+    if (promessa) return promessa;
+    promessa = tenta().then(function (ok) {
+      if (!ok) promessa = null;   // non blocca per sempre: il prossimo tentativo riparte da capo
+      return ok;
+    });
+    return promessa;
+  };
+})();
+
+var documentiFoto = (function () {
+  var PADDING = 1.3;
+  var campoAttivo = null;
+  var img = null;
+  var sourceCanvas = null;
+  var fitW = 0, fitH = 0;
+  var canvasW = 0, canvasH = 0;
+  var rot90 = 0;
+  var angleFino = 0;
+  var luminosita = 100;   // %, 100 = invariata
+  var contrasto  = 100;   // %, 100 = invariato
+  // Quadrilatero di ritaglio: 4 angoli indipendenti (non un rettangolo
+  // dritto), in coordinate del canvas — così può seguire un documento
+  // fotografato leggermente di sbieco, non solo dritto per righe/colonne.
+  var quad = null;
+  var drag = null;
+  var scanner = null;             // istanza jscanify, creata alla prima disponibilità
+  var generazioneCaricamento = 0; // scarta un rilevamento arrivato in ritardo se nel frattempo si è cambiata foto
+
+  var modal       = document.getElementById('crop-modal');
+  var canvas      = document.getElementById('crop-canvas');
+  var ctx         = canvas.getContext('2d');
+  var sliderAngolo = document.getElementById('crop-angolo');
+  var sliderLuce   = document.getElementById('crop-luminosita');
+  var sliderContr  = document.getElementById('crop-contrasto');
+  var inputFile   = document.getElementById('crop-input-file');
+  var statoRilevamento = document.getElementById('crop-stato-rilevamento');
+  var btnRileva    = document.getElementById('crop-rileva');
+
+  // ── Fotocamera "in pagina" con riquadro guida ──────────────────────
+  // Sostituisce, quando possibile, l'apertura della fotocamera nativa del
+  // telefono (che non permette di sovrapporre alcun riquadro guida perché è
+  // un'app esterna) con un'anteprima live dentro la pagina, così l'utente
+  // può centrare il documento prima di scattare. Se il browser non supporta
+  // getUserMedia (o l'utente nega il permesso), si ripiega sul comportamento
+  // precedente (fotocamera nativa via <input capture>).
+  var cameraModal  = document.getElementById('camera-modal');
+  var cameraVideo  = document.getElementById('camera-video');
+  var cameraCanvas = document.getElementById('camera-canvas-scatto');
+  var cameraStream = null;
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+  function apri(campo, fotocamera) {
+    campoAttivo = campo;
+    caricaOpenCv();   // parte subito in background: con un po' di fortuna è già pronta quando serve
+    if (!fotocamera) {
+      inputFile.value = '';
+      inputFile.removeAttribute('capture');
+      inputFile.click();
+      return;
+    }
+    apriFotocameraLive().then(function (ok) {
+      if (ok) return;
+      // Ripiego: fotocamera nativa del telefono, come prima.
+      inputFile.value = '';
+      inputFile.setAttribute('capture', 'environment');
+      inputFile.click();
+    });
+  }
+
+  function fotocameraDisponibile() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+
+  function apriFotocameraLive() {
+    if (!fotocameraDisponibile()) return Promise.resolve(false);
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    }).then(function (stream) {
+      cameraStream = stream;
+      cameraVideo.srcObject = stream;
+      var p = cameraVideo.play();
+      if (p && p.catch) p.catch(function () {});
+      cameraModal.classList.add('show');
+      return true;
+    }).catch(function () {
+      return false;   // permesso negato, nessuna fotocamera, ecc. → ripiego nel chiamante
+    });
+  }
+
+  function chiudiFotocameraLive() {
+    cameraModal.classList.remove('show');
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(function (t) { t.stop(); });
+      cameraStream = null;
+    }
+    cameraVideo.srcObject = null;
+  }
+
+  function scattaFoto() {
+    var vw = cameraVideo.videoWidth, vh = cameraVideo.videoHeight;
+    if (!vw || !vh) return;   // stream non ancora pronto, evita uno scatto vuoto
+    cameraCanvas.width = vw;
+    cameraCanvas.height = vh;
+    cameraCanvas.getContext('2d').drawImage(cameraVideo, 0, 0, vw, vh);
+    var dataUrl = cameraCanvas.toDataURL('image/jpeg', 0.92);
+    chiudiFotocameraLive();
+    avviaEditorConDataUrl(dataUrl);
+  }
+
+  document.getElementById('camera-annulla').addEventListener('click', chiudiFotocameraLive);
+  document.getElementById('camera-scatta').addEventListener('click', scattaFoto);
+
+  function avviaEditorConDataUrl(dataUrl) {
+    img = new Image();
+    img.onload = function () {
+      rot90 = 0;
+      angleFino = 0;
+      luminosita = 100;
+      contrasto  = 100;
+      sliderAngolo.value = 0;
+      sliderLuce.value = 100;
+      sliderContr.value = 100;
+      rifaiCanvas();
+      modal.classList.add('show');
+    };
+    img.src = dataUrl;
+  }
+
+  inputFile.addEventListener('change', function () {
+    var file = inputFile.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) { avviaEditorConDataUrl(e.target.result); };
+    reader.readAsDataURL(file);
+  });
+
+  function bakeRot90() {
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    var MAXLATO = 1100;
+    var baseW = (rot90 % 180 === 0) ? iw : ih;
+    var baseH = (rot90 % 180 === 0) ? ih : iw;
+    var scala = Math.min(1, MAXLATO / Math.max(baseW, baseH));
+    fitW = Math.round(baseW * scala);
+    fitH = Math.round(baseH * scala);
+
+    sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = fitW;
+    sourceCanvas.height = fitH;
+    var sctx = sourceCanvas.getContext('2d');
+    sctx.save();
+    sctx.translate(fitW / 2, fitH / 2);
+    sctx.rotate(rot90 * Math.PI / 180);
+    var drawW = iw * scala, drawH = ih * scala;
+    sctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    sctx.restore();
+  }
+
+  // Quadrilatero di ripiego: l'intera immagine, angoli dritti — usato finché
+  // il rilevamento automatico non trova (o non è ancora pronto a cercare)
+  // qualcosa di meglio, ed è comunque un punto di partenza valido da
+  // correggere a mano trascinando gli angoli.
+  function quadRettangoloIntero() {
+    var ox = (canvasW - fitW) / 2, oy = (canvasH - fitH) / 2;
+    return {
+      tl: { x: ox,        y: oy },
+      tr: { x: ox + fitW, y: oy },
+      bl: { x: ox,        y: oy + fitH },
+      br: { x: ox + fitW, y: oy + fitH },
+    };
+  }
+
+  function rifaiCanvas() {
+    bakeRot90();
+    canvasW = Math.round(fitW * PADDING);
+    canvasH = Math.round(fitH * PADDING);
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+    quad = quadRettangoloIntero();
+    disegna();
+    rileva();
+  }
+
+  // A differenza del metodo di partenza della libreria jscanify (che sceglie
+  // semplicemente il contorno più grande trovato nella foto), qui si scartano
+  // due casi tipici su sfondi texturizzati (es. un tavolo in legno):
+  //  - un contorno enorme ma "vuoto" (es. una sottile cornice che segue il
+  //    bordo della foto o dello sfondo): la sua AREA RACCHIUSA può essere
+  //    piccola pur toccando tutti e 4 gli angoli dell'immagine, quindi filtrare
+  //    solo sull'area del contorno (cv.contourArea) non basta — bisogna
+  //    guardare quanto spazio occupa il suo RETTANGOLO CONTENITORE
+  //    (cv.minAreaRect) e scartarlo se copre quasi tutta la foto;
+  //  - un contorno "sparso"/poco pieno (rumore, texture dello sfondo): si
+  //    scarta se il rapporto area-racchiusa/area-del-rettangolo-contenitore
+  //    è basso, perché un vero documento è una forma piena e compatta.
+  // Stessa identica pipeline Canny/blur/soglia di jscanify, cambia solo il
+  // CRITERIO DI SCELTA fra i contorni trovati.
+  function trovaContornoDocumento(img) {
+    var imgGray = new cv.Mat();
+    cv.Canny(img, imgGray, 50, 200);
+
+    var imgBlur = new cv.Mat();
+    cv.GaussianBlur(imgGray, imgBlur, new cv.Size(3, 3), 0, 0, cv.BORDER_DEFAULT);
+
+    // Su bordi deboli (documento chiaro su sfondo chiaro, es. carta d'identità
+    // su legno chiaro) il contorno del Canny può essere spezzettato in tanti
+    // piccoli segmenti invece di un'unica linea chiusa: una leggera dilatazione
+    // li salda insieme, così findContours può richiuderli in un unico contorno.
+    var imgDilata = new cv.Mat();
+    var nucleo = cv.Mat.ones(3, 3, cv.CV_8U);
+    cv.dilate(imgBlur, imgDilata, nucleo);
+
+    var imgThresh = new cv.Mat();
+    cv.threshold(imgDilata, imgThresh, 0, 255, cv.THRESH_OTSU);
+
+    var contours = new cv.MatVector();
+    var hierarchy = new cv.Mat();
+    cv.findContours(imgThresh, contours, hierarchy, cv.RETR_CCOMP, cv.CHAIN_APPROX_SIMPLE);
+
+    var areaImmagine = img.rows * img.cols;
+    var AREA_MIN         = areaImmagine * 0.04;   // scarta rumore minuscolo
+    var COPERTURA_BB_MAX = 0.85;                   // scarta se il rettangolo contenitore copre quasi tutta la foto
+    var PIENEZZA_MIN     = 0.45;                   // scarta forme sparse/vuote (non un documento pieno)
+
+    var migliore = null, migliorArea = 0;
+    for (var i = 0; i < contours.size(); i++) {
+      var c = contours.get(i);
+      var area = cv.contourArea(c);
+      if (area < AREA_MIN) { c.delete(); continue; }
+
+      // Si accettano solo contorni che approssimano bene un quadrilatero
+      // convesso: un vero documento è un rettangolo, mentre una scritta, un
+      // logo o una texture di sfondo producono forme irregolari (più o meno
+      // di 4 lati, oppure concave) che qui vengono scartate — meglio
+      // segnalare "non riconosciuto" (l'utente corregge a mano) che mostrare
+      // con sicurezza un contorno palesemente sbagliato.
+      var perimetro = cv.arcLength(c, true);
+      var approx = new cv.Mat();
+      cv.approxPolyDP(c, approx, 0.02 * perimetro, true);
+      var eQuadrilatero = approx.rows === 4 && cv.isContourConvex(approx);
+      approx.delete();
+      if (!eQuadrilatero) { c.delete(); continue; }
+
+      var rect = cv.minAreaRect(c);
+      var areaBB = Math.max(1, rect.size.width * rect.size.height);
+      var coperturaBB = areaBB / areaImmagine;
+      var pienezza = area / areaBB;
+
+      if (coperturaBB > COPERTURA_BB_MAX || pienezza < PIENEZZA_MIN) { c.delete(); continue; }
+
+      if (area > migliorArea) {
+        if (migliore) migliore.delete();
+        migliore = c;
+        migliorArea = area;
+      } else {
+        c.delete();
+      }
+    }
+
+    imgGray.delete();
+    imgBlur.delete();
+    imgDilata.delete();
+    nucleo.delete();
+    imgThresh.delete();
+    contours.delete();
+    hierarchy.delete();
+    return migliore;
+  }
+
+  function rileva() {
+    var generazioneMia = ++generazioneCaricamento;
+    statoRilevamento.style.color = '';
+    statoRilevamento.textContent = '🪄 Rilevamento automatico dei bordi…';
+    caricaOpenCv().then(function (ok) {
+      if (generazioneMia !== generazioneCaricamento) return;   // nel frattempo è cambiata foto/rotazione
+      if (!ok) {
+        statoRilevamento.textContent = '⚠️ Strumento di rilevamento automatico non disponibile: ritaglia a mano trascinando gli angoli (riprova più tardi con "Rileva di nuovo").';
+        statoRilevamento.style.color = '#b45309';
+        return;
+      }
+      var contorno = null;
+      try {
+        if (!scanner) scanner = new jscanify();
+        // Importante: si rileva SOLO sull'area della foto vera e propria
+        // (fitW × fitH), senza il bordo di rispetto (PADDING) che circonda
+        // l'immagine nel canvas mostrato a schermo. Prima cercavamo sul
+        // canvas intero (con il bordo), e il confine netto fra il bordo e la
+        // foto formava esso stesso un rettangolo pieno e ben definito — un
+        // contorno "perfetto" che batteva sempre il documento vero per area,
+        // ed è per questo che il rilevamento prendeva sempre quasi tutta
+        // l'inquadratura invece di stringersi sul documento.
+        var tmp = document.createElement('canvas');
+        tmp.width = fitW;
+        tmp.height = fitH;
+        disegnaImmagine(tmp.getContext('2d'), fitW, fitH);   // stessa immagine (con rotazione), senza bordo
+
+        var src = cv.imread(tmp);
+        contorno = trovaContornoDocumento(src);
+        var trovato = false;
+        if (contorno) {
+          var c = scanner.getCornerPoints(contorno);
+          if (c.topLeftCorner && c.topRightCorner && c.bottomLeftCorner && c.bottomRightCorner) {
+            // I punti sono in coordinate della foto (fitW×fitH): si riportano
+            // in coordinate del canvas visibile aggiungendo l'offset del
+            // bordo di rispetto (PADDING) attorno alla foto.
+            var ox = (canvasW - fitW) / 2, oy = (canvasH - fitH) / 2;
+            quad = {
+              tl: { x: c.topLeftCorner.x + ox,     y: c.topLeftCorner.y + oy },
+              tr: { x: c.topRightCorner.x + ox,    y: c.topRightCorner.y + oy },
+              bl: { x: c.bottomLeftCorner.x + ox,  y: c.bottomLeftCorner.y + oy },
+              br: { x: c.bottomRightCorner.x + ox, y: c.bottomRightCorner.y + oy },
+            };
+            trovato = true;
+          }
+        }
+        src.delete();
+        statoRilevamento.textContent = trovato
+          ? '✓ Bordi rilevati automaticamente — correggi se serve.'
+          : '⚠️ Bordi non riconosciuti: ritaglia a mano trascinando gli angoli.';
+        statoRilevamento.style.color = trovato ? '#15803d' : '#b45309';
+      } catch (e) {
+        statoRilevamento.textContent = '⚠️ Bordi non riconosciuti: ritaglia a mano trascinando gli angoli.';
+        statoRilevamento.style.color = '#b45309';
+      } finally {
+        if (contorno) contorno.delete();
+      }
+      disegna();
+    });
+  }
+
+  function disegnaImmagine(targetCtx, w, h) {
+    w = w || canvasW;
+    h = h || canvasH;
+    targetCtx.save();
+    targetCtx.filter = 'brightness(' + luminosita + '%) contrast(' + contrasto + '%)';
+    targetCtx.translate(w / 2, h / 2);
+    targetCtx.rotate(angleFino * Math.PI / 180);
+    targetCtx.drawImage(sourceCanvas, -fitW / 2, -fitH / 2, fitW, fitH);
+    targetCtx.restore();
+  }
+
+  function disegna() {
+    ctx.fillStyle = '#222';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+    disegnaImmagine(ctx);
+
+    if (!quad) return;
+
+    // Maschera scura fuori dal quadrilatero (angoli non necessariamente
+    // dritti), col "buco" del ritaglio a evenodd invece delle 4 fillRect
+    // usate quando l'area era per forza un rettangolo allineato agli assi.
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    ctx.beginPath();
+    ctx.rect(0, 0, canvasW, canvasH);
+    ctx.moveTo(quad.tl.x, quad.tl.y);
+    ctx.lineTo(quad.tr.x, quad.tr.y);
+    ctx.lineTo(quad.br.x, quad.br.y);
+    ctx.lineTo(quad.bl.x, quad.bl.y);
+    ctx.closePath();
+    ctx.fill('evenodd');
+    ctx.restore();
+
+    ctx.strokeStyle = '#ffd60a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(quad.tl.x, quad.tl.y);
+    ctx.lineTo(quad.tr.x, quad.tr.y);
+    ctx.lineTo(quad.br.x, quad.br.y);
+    ctx.lineTo(quad.bl.x, quad.bl.y);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Le maniglie sono disegnate in "pixel CSS" reali (non in pixel del canvas
+    // interno, che su una foto da telefono può essere molto più grande dello
+    // schermo): così restano ben visibili e facili da prendere col dito anche
+    // quando il canvas viene rimpicciolito per adattarsi allo schermo.
+    var hs = scalaCanvas() * 22;
+    ctx.fillStyle = '#ffd60a';
+    [quad.tl, quad.tr, quad.bl, quad.br].forEach(function (p) {
+      ctx.fillRect(p.x - hs / 2, p.y - hs / 2, hs, hs);
+    });
+  }
+
+  // Rapporto fra pixel del canvas (risoluzione interna, fissa) e pixel CSS
+  // (dimensione visualizzata, che si adatta allo schermo). Serve per convertire
+  // una distanza "comoda al tocco" (espressa in pixel CSS) in pixel di canvas.
+  function scalaCanvas() {
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width) return 1;
+    return canvas.width / rect.width;
+  }
+
+  function posCanvas(e) {
+    var rect = canvas.getBoundingClientRect();
+    var t = (e.touches && e.touches.length) ? e.touches[0] : e;
+    return {
+      x: (t.clientX - rect.left) * (canvas.width / rect.width),
+      y: (t.clientY - rect.top) * (canvas.height / rect.height),
+    };
+  }
+
+  function puntoInQuad(p) {
+    var pts = [quad.tl, quad.tr, quad.br, quad.bl];
+    var dentro = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+      var interseca = ((yi > p.y) !== (yj > p.y)) &&
+        (p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi);
+      if (interseca) dentro = !dentro;
+    }
+    return dentro;
+  }
+
+  function maniglieSotto(p) {
+    // 32 pixel CSS di tolleranza al tocco attorno a ogni angolo (indipendente
+    // dalla risoluzione interna dell'immagine caricata).
+    var hs = scalaCanvas() * 32;
+    var angoli = { tl: quad.tl, tr: quad.tr, bl: quad.bl, br: quad.br };
+    for (var k in angoli) {
+      if (Math.abs(p.x - angoli[k].x) < hs && Math.abs(p.y - angoli[k].y) < hs) return k;
+    }
+    if (puntoInQuad(p)) return 'move';
+    return null;
+  }
+
+  function iniziaDrag(e) {
+    if (!quad) return;
+    var p = posCanvas(e);
+    var tipo = maniglieSotto(p);
+    if (!tipo) return;
+    e.preventDefault();
+    drag = {
+      tipo: tipo,
+      startP: p,
+      quad0: {
+        tl: { x: quad.tl.x, y: quad.tl.y }, tr: { x: quad.tr.x, y: quad.tr.y },
+        bl: { x: quad.bl.x, y: quad.bl.y }, br: { x: quad.br.x, y: quad.br.y },
+      },
+    };
+    window.addEventListener('mousemove', muoviDrag);
+    window.addEventListener('touchmove', muoviDrag, { passive: false });
+    window.addEventListener('mouseup', fineDrag);
+    window.addEventListener('touchend', fineDrag);
+  }
+
+  function muoviDrag(e) {
+    if (!drag) return;
+    e.preventDefault();
+    var p = posCanvas(e);
+    var dx = p.x - drag.startP.x, dy = p.y - drag.startP.y;
+    var q0 = drag.quad0;
+
+    if (drag.tipo === 'move') {
+      // Trasla tutti e 4 gli angoli insieme, con lo stesso dx/dy per tutti
+      // (mai un clamp indipendente per angolo, che deformerebbe la forma
+      // quando un angolo tocca il bordo del canvas e un altro no).
+      var minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
+      ['tl', 'tr', 'bl', 'br'].forEach(function (k) {
+        minDx = Math.max(minDx, -q0[k].x);
+        maxDx = Math.min(maxDx, canvasW - q0[k].x);
+        minDy = Math.max(minDy, -q0[k].y);
+        maxDy = Math.min(maxDy, canvasH - q0[k].y);
+      });
+      var dxC = clamp(dx, minDx, maxDx), dyC = clamp(dy, minDy, maxDy);
+      quad = {
+        tl: { x: q0.tl.x + dxC, y: q0.tl.y + dyC }, tr: { x: q0.tr.x + dxC, y: q0.tr.y + dyC },
+        bl: { x: q0.bl.x + dxC, y: q0.bl.y + dyC }, br: { x: q0.br.x + dxC, y: q0.br.y + dyC },
+      };
+    } else {
+      quad[drag.tipo] = {
+        x: clamp(q0[drag.tipo].x + dx, 0, canvasW),
+        y: clamp(q0[drag.tipo].y + dy, 0, canvasH),
+      };
+    }
+    disegna();
+  }
+
+  function fineDrag() {
+    drag = null;
+    window.removeEventListener('mousemove', muoviDrag);
+    window.removeEventListener('touchmove', muoviDrag);
+    window.removeEventListener('mouseup', fineDrag);
+    window.removeEventListener('touchend', fineDrag);
+  }
+
+  canvas.addEventListener('mousedown', iniziaDrag);
+  canvas.addEventListener('touchstart', iniziaDrag, { passive: false });
+
+  document.getElementById('crop-ruota-sx').addEventListener('click', function () {
+    rot90 = (rot90 - 90 + 360) % 360;
+    rifaiCanvas();
+  });
+  document.getElementById('crop-ruota-dx').addEventListener('click', function () {
+    rot90 = (rot90 + 90) % 360;
+    rifaiCanvas();
+  });
+  btnRileva.addEventListener('click', rileva);
+
+  // "Foto intera": annulla il rilevamento automatico (e ignora un eventuale
+  // rilevamento ancora in corso, che altrimenti sovrascriverebbe questa
+  // scelta appena arriva) e riporta il ritaglio all'intera immagine, dritta
+  // — utile quando il rilevamento sbaglia e conviene ripartire da zero, o
+  // quando si vuole acquisire l'intero documento/foto senza alcun ritaglio.
+  document.getElementById('crop-foto-intera').addEventListener('click', function () {
+    ++generazioneCaricamento;   // scarta un rilevamento automatico ancora in volo
+    quad = quadRettangoloIntero();
+    statoRilevamento.textContent = '📄 Foto intera selezionata — correggi se serve.';
+    statoRilevamento.style.color = '';
+    disegna();
+  });
+  sliderAngolo.addEventListener('input', function () {
+    angleFino = parseFloat(sliderAngolo.value);
+    disegna();
+  });
+  sliderLuce.addEventListener('input', function () {
+    luminosita = parseFloat(sliderLuce.value);
+    disegna();
+  });
+  sliderContr.addEventListener('input', function () {
+    contrasto = parseFloat(sliderContr.value);
+    disegna();
+  });
+  document.getElementById('crop-reset-luce').addEventListener('click', function () {
+    luminosita = 100;
+    contrasto  = 100;
+    sliderLuce.value = 100;
+    sliderContr.value = 100;
+    disegna();
+  });
+
+  function chiudi() {
+    modal.classList.remove('show');
+    img = null;
+    drag = null;
+    generazioneCaricamento++;   // scarta un eventuale rilevamento ancora in corso per questa foto
+  }
+
+  document.getElementById('crop-annulla').addEventListener('click', chiudi);
+
+  function riquadroQuad(q) {
+    var xs = [q.tl.x, q.tr.x, q.bl.x, q.br.x], ys = [q.tl.y, q.tr.y, q.bl.y, q.br.y];
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
+  // Corregge la prospettiva "raddrizzando" il quadrilatero scelto in un
+  // rettangolo pieno — così un documento fotografato leggermente di lato o
+  // storto viene ricomposto come se fosse stato scansionato dritto,
+  // esattamente come fanno le app di scansione. Torna null se OpenCV non è
+  // (più) disponibile: in quel caso si ripiega su un semplice ritaglio
+  // rettangolare sul riquadro del quadrilatero.
+  function correggiProspettiva(sorgenteCanvas, q) {
+    if (!window.cv || !window.cv.Mat) return null;
+    var src = null, dst = null, m = null, srcTri = null, dstTri = null;
+    try {
+      src = cv.imread(sorgenteCanvas);
+      var largoAlto  = Math.hypot(q.tr.x - q.tl.x, q.tr.y - q.tl.y);
+      var largoBasso = Math.hypot(q.br.x - q.bl.x, q.br.y - q.bl.y);
+      var altoSx = Math.hypot(q.bl.x - q.tl.x, q.bl.y - q.tl.y);
+      var altoDx = Math.hypot(q.br.x - q.tr.x, q.br.y - q.tr.y);
+      var outW = Math.max(1, Math.round(Math.max(largoAlto, largoBasso)));
+      var outH = Math.max(1, Math.round(Math.max(altoSx, altoDx)));
+
+      srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+        q.tl.x, q.tl.y, q.tr.x, q.tr.y, q.bl.x, q.bl.y, q.br.x, q.br.y,
+      ]);
+      dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+        0, 0, outW, 0, 0, outH, outW, outH,
+      ]);
+      m = cv.getPerspectiveTransform(srcTri, dstTri);
+      dst = new cv.Mat();
+      cv.warpPerspective(src, dst, m, new cv.Size(outW, outH), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar());
+
+      var out = document.createElement('canvas');
+      cv.imshow(out, dst);
+      return out;
+    } catch (e) {
+      return null;
+    } finally {
+      if (src) src.delete();
+      if (dst) dst.delete();
+      if (m) m.delete();
+      if (srcTri) srcTri.delete();
+      if (dstTri) dstTri.delete();
+    }
+  }
+
+  document.getElementById('crop-conferma').addEventListener('click', function () {
+    var tmp = document.createElement('canvas');
+    tmp.width = canvasW;
+    tmp.height = canvasH;
+    disegnaImmagine(tmp.getContext('2d'));
+
+    var out = quad ? correggiProspettiva(tmp, quad) : null;
+    if (!out) {
+      // Ripiego (OpenCV non disponibile): ritaglio rettangolare semplice
+      // sul riquadro del quadrilatero, o sull'intera immagine se manca
+      // anche quello — funziona comunque, solo senza correzione prospettica.
+      var bb = quad ? riquadroQuad(quad) : { x: 0, y: 0, w: canvasW, h: canvasH };
+      out = document.createElement('canvas');
+      out.width = Math.max(1, Math.round(bb.w));
+      out.height = Math.max(1, Math.round(bb.h));
+      out.getContext('2d').drawImage(tmp, bb.x, bb.y, bb.w, bb.h, 0, 0, out.width, out.height);
+    }
+
+    var dataUrl = out.toDataURL('image/jpeg', 0.85);
+    document.getElementById('input-' + campoAttivo + '_b64').value = dataUrl;
+    document.getElementById('anteprima-' + campoAttivo).innerHTML =
+      '<img src="' + dataUrl + '" alt="anteprima">';
+    chiudi();
+    if (typeof window.documentiAggiornaGating === 'function') window.documentiAggiornaGating();
+  });
+
+  return { apri: apri };
+})();
+
+// ── Carica da PDF: fronte/retro in un colpo solo ──────────────────────────
+// Un PDF a 1-2 pagine (es. libretto di circolazione) viene inviato al
+// server (pdf_pagine_a_jpeg, vedi logica.py), che lo scompone in immagini
+// JPEG e le rimanda come dataURL: da qui in poi sono trattate esattamente
+// come una foto ritagliata, riempiendo gli stessi campi nascosti
+// fronte_b64/retro_b64 — nessun'altra modifica al resto della pagina.
+(function () {
+  var btn   = document.getElementById('btn-pdf-fronte-retro');
+  var input = document.getElementById('input-pdf-fronte-retro-file');
+  var stato = document.getElementById('pdf-fronte-retro-stato');
+  if (!btn || !input) return;
+
+  function impostaFoto(lato, dataUrl) {
+    document.getElementById('input-' + lato + '_b64').value = dataUrl;
+    document.getElementById('anteprima-' + lato).innerHTML =
+      '<img src="' + dataUrl + '" alt="anteprima">';
+  }
+
+  btn.addEventListener('click', function () { input.click(); });
+
+  input.addEventListener('change', function () {
+    var file = input.files[0];
+    input.value = '';
+    if (!file) return;
+
+    stato.style.color = '';
+    stato.textContent = '⏳ Lettura del PDF in corso…';
+
+    var fd = new FormData();
+    fd.append('pdf', file);
+
+    fetch('{{ url_for("documenti.pdf_pagine") }}', { method: 'POST', body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) {
+          stato.style.color = '#b91c1c';
+          stato.textContent = '❌ ' + (res.errore || 'Lettura del PDF non riuscita.');
+          return;
+        }
+        var pagine = res.pagine || [];
+        if (pagine.length === 1) {
+          impostaFoto('fronte', pagine[0]);
+          stato.style.color = '#15803d';
+          stato.textContent = '✓ PDF a 1 pagina caricato come fronte.';
+        } else if (pagine.length === 2) {
+          impostaFoto('fronte', pagine[0]);
+          impostaFoto('retro', pagine[1]);
+          stato.style.color = '#15803d';
+          stato.textContent = '✓ PDF a 2 pagine caricato: pagina 1 → fronte, pagina 2 → retro.';
+        } else {
+          stato.style.color = '#b45309';
+          var haDocumento = !!document.getElementById('campo-documento-id').value;
+          stato.textContent = '⚠️ Questo PDF ha ' + pagine.length + ' pagine: fronte/retro si usa solo ' +
+            'fino a 2. ' + (haDocumento
+              ? 'Usa la sezione "Allegati PDF" più sotto per allegarlo così com\'è.'
+              : 'Salva prima il documento, poi usa la sezione "Allegati PDF" per allegarlo così com\'è.');
+        }
+        if (typeof window.documentiAggiornaGating === 'function') window.documentiAggiornaGating();
+      })
+      .catch(function () {
+        stato.style.color = '#b91c1c';
+        stato.textContent = '❌ Errore di comunicazione con il server.';
+      });
+  });
+})();
+
+// ── Procedura guidata: tipo → foto fronte/retro → dati da verificare ──────
+// In modifica (documento già esistente) i campi restano sempre modificabili
+// liberamente, com'era prima di questa funzione: la procedura "a passi" serve
+// solo per la creazione di un nuovo documento, per guidare l'inserimento.
+(function () {
+  var modalitaModifica = {{ 'true' if record else 'false' }};
+  var campoTipo   = document.getElementById('campo-tipo');
+  var datiFieldset = document.getElementById('dati-documento');
+  var msgBloccati  = document.getElementById('dati-bloccati-msg');
+  var blocco       = document.getElementById('blocco-leggi-dati');
+  var btnLeggi     = document.getElementById('btn-leggi-dati');
+
+  var idFronteFile = document.getElementById('btn-fronte-file');
+  var idFronteCam  = document.getElementById('btn-fronte-cam');
+  var idRetroFile  = document.getElementById('btn-retro-file');
+  var idRetroCam   = document.getElementById('btn-retro-cam');
+  var idPdfFronteRetro = document.getElementById('btn-pdf-fronte-retro');
+
+  function haFoto(lato) {
+    if (document.getElementById('input-' + lato + '_b64').value) return true;
+    return !!document.querySelector('#anteprima-' + lato + ' img');
+  }
+
+  function aggiornaGating() {
+    if (modalitaModifica) {
+      // In modifica tutto resta sempre accessibile come in passato: la
+      // procedura a passi guida solo la creazione di un documento nuovo.
+      [idFronteFile, idFronteCam, idRetroFile, idRetroCam, idPdfFronteRetro].forEach(function (b) { b.disabled = false; });
+      datiFieldset.disabled = false;
+      msgBloccati.textContent = '';
+    } else {
+      var tipoScelto = !!campoTipo.value;
+      [idFronteFile, idFronteCam, idRetroFile, idRetroCam, idPdfFronteRetro].forEach(function (b) { b.disabled = !tipoScelto; });
+
+      var entrambeLeFoto = haFoto('fronte') && haFoto('retro');
+      datiFieldset.disabled = !entrambeLeFoto;
+
+      if (!tipoScelto) {
+        msgBloccati.textContent = '👆 Seleziona prima il tipo di documento.';
+      } else if (!entrambeLeFoto) {
+        msgBloccati.textContent = '👆 Acquisisci sia la foto del fronte che quella del retro per continuare.';
+      } else {
+        msgBloccati.textContent = '';
+      }
+    }
+
+    // Bottone OCR: visibile solo se il tipo è scelto e non è "Altro" (per
+    // non sprecare risorse su un tipo senza un formato riconoscibile),
+    // abilitato solo quando entrambe le foto sono presenti.
+    var tipo = campoTipo.value;
+    var entrambe = haFoto('fronte') && haFoto('retro');
+    if (tipo && tipo !== 'Altro') {
+      blocco.style.display = '';
+      btnLeggi.disabled = !entrambe;
+    } else {
+      blocco.style.display = 'none';
+    }
+  }
+
+  campoTipo.addEventListener('change', aggiornaGating);
+  window.documentiAggiornaGating = aggiornaGating;
+  aggiornaGating();
+
+  // ── Lettura automatica dati (OCR locale, eseguito sul Raspberry) ────────
+  var stato = document.getElementById('leggi-dati-stato');
+
+  function setCampo(nome, valore) {
+    if (!valore) return;
+    var el = document.querySelector('[name="' + nome + '"]');
+    if (!el) return;
+    if (nome === 'titolare' && el.value.trim()) return;   // non sovrascrive un titolare già scritto a mano
+    el.value = valore;
+  }
+
+  btnLeggi.addEventListener('click', function () {
+    btnLeggi.disabled = true;
+    stato.style.color = '';
+    stato.textContent = '🔍 Lettura in corso… (fronte + retro, può richiedere qualche secondo)';
+
+    fetch('{{ url_for("documenti.ocr") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        immagine_fronte_b64: document.getElementById('input-fronte_b64').value,
+        immagine_retro_b64: document.getElementById('input-retro_b64').value,
+        documento_id: document.getElementById('campo-documento-id').value,
+        tipo: campoTipo.value || 'Altro',
+      }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        btnLeggi.disabled = !haFoto('fronte') || !haFoto('retro');
+        if (!res.ok) {
+          stato.style.color = '#b91c1c';
+          stato.textContent = '❌ ' + (res.errore || 'Lettura non riuscita.');
+          return;
+        }
+        var campi = res.campi || {};
+        ['titolare', 'numero', 'data_rilascio', 'data_scadenza'].forEach(function (c) {
+          setCampo(c, campi[c]);
+        });
+        if (Object.keys(campi).length === 0) {
+          stato.style.color = '#b45309';
+          stato.textContent = '⚠️ Nessun dato riconosciuto: verifica e compila a mano.';
+        } else {
+          stato.style.color = '#15803d';
+          stato.textContent = '✓ Dati precompilati: controllali prima di salvare.';
+        }
+      })
+      .catch(function () {
+        btnLeggi.disabled = false;
+        stato.style.color = '#b91c1c';
+        stato.textContent = '❌ Errore di comunicazione con il server.';
+      });
+  });
+})();
+</script>
+{% endblock %}

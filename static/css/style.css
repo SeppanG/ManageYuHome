@@ -1,0 +1,1127 @@
+:root {
+  --verde:        #2d6a4f;
+  --verde-scuro:  #1b4332;
+  --verde-chiaro: #52b788;
+  --verde-bg:     #d8f3dc;
+  --arancio:      #e76f51;
+  --giallo:       #f4a261;
+  --blu:          #457b9d;
+  --rosso:        #e63946;
+  --grigio:       #6c757d;
+  --bianco:       #ffffff;
+  --sfondo:       #f0f2f5;
+  --testo:        #212529;
+  --testo-muted:  #6c757d;
+  --bordo:        #dee2e6;
+  --card-shadow:  0 2px 8px rgba(0,0,0,.07);
+  --radius:       12px;
+  --topbar-h:     56px;
+  --bottombar-h:  64px;
+  --touch-min:    44px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html { scroll-behavior: smooth; }
+
+/* Safari iOS: se un discendente ha overflow-x:auto (es. .chart-scroll) e il
+   contenuto interno è più largo del viewport, Safari a volte non lo contiene
+   e fa scorrere l'intera pagina invece del solo contenitore (bug noto del
+   motore WebKit, non riproducibile con l'emulazione mobile di Chrome/desktop).
+   overflow-x:hidden su html/body è la rete di sicurezza standard: impedisce
+   sempre lo scroll orizzontale di pagina, lasciando intatto lo scroll
+   orizzontale interno dei contenitori che lo richiedono esplicitamente. */
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--sfondo);
+  color: var(--testo);
+  font-size: 16px;
+  line-height: 1.5;
+  /* spazio per topbar + bottombar su mobile */
+  padding-top: var(--topbar-h);
+  padding-bottom: var(--bottombar-h);
+}
+
+/* ── TOPBAR MOBILE ──────────────────────────────────────────────── */
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 200;
+  height: var(--topbar-h);
+  background: var(--verde-scuro);
+  color: white;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  gap: .75rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+.topbar-brand {
+  flex: 1;
+  font-size: 1.1rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.topbar-brand span:first-child { font-size: 1.4rem; }
+.topbar-user {
+  font-size: .8rem;
+  color: rgba(255,255,255,.75);
+  white-space: nowrap;
+}
+.topbar-logout {
+  color: rgba(255,255,255,.8);
+  text-decoration: none;
+  font-size: .85rem;
+  padding: .3rem .5rem;
+  border-radius: 6px;
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+}
+
+/* ── BOTTOM TAB BAR (mobile) ────────────────────────────────────── */
+.bottombar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 200;
+  height: var(--bottombar-h);
+  background: var(--verde-scuro);
+  display: flex;
+  align-items: stretch;
+  box-shadow: 0 -2px 10px rgba(0,0,0,.2);
+  /* safe area per iPhone con notch */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottombar .tab-icon { font-size: 1.4rem; line-height: 1; }
+
+/* Home fissa + pulsante "Menu" (apre la tendina): stesso trattamento
+   visivo di prima, ma solo per questi due elementi. */
+.bottombar-home,
+.bottombar-menu-trigger {
+  flex: 0 0 25%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-decoration: none;
+  color: rgba(255,255,255,.65);
+  font-size: .65rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  transition: color .15s, background .15s;
+  padding: .4rem .2rem;
+}
+.bottombar-home.active,
+.bottombar-home:active,
+.bottombar-menu-trigger:active,
+.bottombar-menu-trigger[aria-expanded="true"] {
+  color: white;
+  background: rgba(255,255,255,.1);
+  border-radius: 10px;
+  margin: 4px 2px;
+}
+.bottombar-home.active .tab-icon { transform: scale(1.1); }
+.bottombar-menu-trigger[aria-expanded="true"] .tab-icon { transform: rotate(180deg); }
+
+/* Nome della pagina corrente, al centro: si restringe con "..." invece
+   di rompere il layout quando il font di sistema è ingrandito. */
+.bottombar-current {
+  flex: 1 1 50%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: white;
+  font-size: .65rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  padding: .4rem .3rem;
+}
+.bottombar-current-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tendina con le altre pagine: si apre verso l'alto, sopra la barra.
+   Nuove pagine future vanno solo aggiunte all'elenco "voci_menu" in
+   base.html: qui non serve toccare nulla. */
+.bottombar-menu {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  min-width: 200px;
+  margin-bottom: 8px;
+  margin-right: 6px;
+  background: var(--verde-scuro);
+  border-radius: 10px;
+  box-shadow: 0 -8px 24px rgba(0,0,0,.3);
+  overflow: hidden;
+}
+.bottombar-menu.open { display: block; }
+.bottombar-menu a {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .7rem 1rem;
+  color: rgba(255,255,255,.85);
+  text-decoration: none;
+  font-size: .9rem;
+  transition: background .12s;
+}
+.bottombar-menu a .tab-icon { font-size: 1.15rem; }
+.bottombar-menu a:hover,
+.bottombar-menu a.active { background: var(--verde); color: white; }
+
+/* Sotto-gruppi a fisarmonica dentro la tendina "Menu" mobile (Contabilità,
+   Documenti): stessa idea delle tendine desktop, ma pensata per il tocco
+   invece che per l'hover — l'intestazione apre/chiude solo il proprio
+   pannello, il resto della tendina "Menu" resta com'è. */
+.bottombar-menu-group-header {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  padding: .7rem 1rem;
+  color: rgba(255,255,255,.85);
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: .9rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background .12s;
+}
+.bottombar-menu-group-header .tab-icon { font-size: 1.15rem; }
+.bottombar-menu-group-header:hover,
+.bottombar-menu-group-header.active { background: rgba(255,255,255,.08); color: white; }
+.bottombar-menu-group-header .chevron {
+  margin-left: auto;
+  font-size: .7rem;
+  opacity: .65;
+  transition: transform .15s;
+}
+.bottombar-menu-group.open > .bottombar-menu-group-header .chevron { transform: rotate(180deg); }
+
+.bottombar-menu-group-panel { display: none; background: rgba(0,0,0,.15); }
+.bottombar-menu-group.open > .bottombar-menu-group-panel { display: block; }
+.bottombar-menu-group-panel a {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .65rem 1rem .65rem 2.2rem;
+  color: rgba(255,255,255,.75);
+  text-decoration: none;
+  font-size: .85rem;
+  transition: background .12s;
+}
+.bottombar-menu-group-panel a .tab-icon { font-size: 1rem; }
+.bottombar-menu-group-panel a:hover,
+.bottombar-menu-group-panel a.active { background: var(--verde); color: white; }
+.bottombar-menu-group-panel .dropdown-divider { margin: .2rem 1rem .2rem 2.2rem; }
+
+/* ── NAVBAR DESKTOP (≥768px) ────────────────────────────────────── */
+.topbar-nav { display: none; }
+
+@media (min-width: 768px) {
+  body {
+    padding-top: 60px;
+    padding-bottom: 0;
+  }
+  .topbar { height: 60px; }
+  .bottombar { display: none; }
+  .topbar-nav {
+    display: flex;
+    align-items: center;
+    gap: .2rem;
+    flex: 1;
+    margin-left: 1rem;
+  }
+  .topbar-nav a {
+    color: rgba(255,255,255,.8);
+    text-decoration: none;
+    padding: .4rem .85rem;
+    border-radius: 8px;
+    font-size: .9rem;
+    font-weight: 500;
+    transition: background .15s, color .15s;
+    white-space: nowrap;
+  }
+  .topbar-nav a:hover  { background: rgba(255,255,255,.12); color: white; }
+  .topbar-nav a.active { background: var(--verde); color: white; }
+  .topbar-user { display: block !important; }
+}
+
+/* ── LAYOUT ─────────────────────────────────────────────────────── */
+.main-content {
+  padding: .75rem;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.main-guest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 1rem;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* ── FLASH ──────────────────────────────────────────────────────── */
+.flash-container { margin-bottom: .75rem; }
+.flash {
+  padding: .8rem 1rem;
+  border-radius: var(--radius);
+  margin-bottom: .5rem;
+  font-size: .9rem;
+  transition: opacity .5s;
+}
+.flash-success { background: #d1e7dd; color: #0a3622; }
+.flash-danger  { background: #f8d7da; color: #58151c; }
+.flash-warning { background: #fff3cd; color: #664d03; }
+.flash-info    { background: #cff4fc; color: #055160; }
+
+/* ── CARD ───────────────────────────────────────────────────────── */
+.card {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 1rem;
+  margin-bottom: .75rem;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: .75rem;
+  padding-bottom: .75rem;
+  border-bottom: 2px solid var(--verde-bg);
+  gap: .5rem;
+}
+.card-title { font-size: 1rem; font-weight: 700; color: var(--verde-scuro); }
+
+/* ── STAT CARDS ─────────────────────────────────────────────────── */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: .6rem;
+  margin-bottom: .75rem;
+}
+.stat-card {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: .9rem;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  border-left: 4px solid var(--verde);
+}
+.stat-card.warning { border-left-color: var(--arancio); }
+.stat-card.danger  { border-left-color: var(--rosso); }
+.stat-icon  { font-size: 1.6rem; flex-shrink: 0; }
+.stat-valore { font-size: 1.3rem; font-weight: 700; line-height: 1.2; }
+.stat-label  { font-size: .75rem; color: var(--testo-muted); }
+
+/* ── PULSANTI (touch-friendly) ──────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding: .55rem 1rem;
+  border-radius: 9px;
+  border: none;
+  cursor: pointer;
+  font-size: .9rem;
+  text-decoration: none;
+  font-weight: 600;
+  min-height: var(--touch-min);
+  transition: filter .15s, transform .1s;
+  white-space: nowrap;
+}
+.btn:active { transform: scale(.96); }
+.btn:hover  { filter: brightness(1.08); }
+.btn-primary   { background: var(--verde);         color: white; }
+.btn-secondary { background: var(--grigio);        color: white; }
+.btn-danger    { background: var(--rosso);         color: white; }
+.btn-warning   { background: var(--giallo);        color: #333; }
+.btn-success   { background: var(--verde-chiaro);  color: white; }
+.btn-outline   { background: transparent; border: 2px solid var(--verde); color: var(--verde); }
+.btn-sm {
+  padding: .35rem .7rem;
+  font-size: .8rem;
+  min-height: 36px;
+  border-radius: 7px;
+}
+.btn-block { width: 100%; }
+
+/* ── FORM (touch-friendly) ──────────────────────────────────────── */
+.form-group { margin-bottom: .9rem; }
+.form-label { display: block; font-weight: 600; margin-bottom: .3rem; font-size: .9rem; }
+.form-control {
+  display: block;
+  width: 100%;
+  padding: .7rem .9rem;
+  font-size: 1rem;       /* no zoom su iOS */
+  border: 1.5px solid var(--bordo);
+  border-radius: 9px;
+  background: var(--bianco);
+  color: var(--testo);
+  min-height: var(--touch-min);
+  transition: border-color .15s;
+  -webkit-appearance: none;
+}
+.form-control:focus { outline: none; border-color: var(--verde-chiaro); box-shadow: 0 0 0 3px rgba(82,183,136,.2); }
+select.form-control { cursor: pointer; }
+textarea.form-control { min-height: 100px; resize: vertical; }
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+@media (min-width: 600px) {
+  .form-row { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }
+}
+
+/* ── TABELLA → CARD-LIST su mobile ─────────────────────────────── */
+.table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th { background: var(--verde-bg); color: var(--verde-scuro); font-weight: 700; padding: .6rem .8rem; text-align: left; white-space: nowrap; }
+td { padding: .6rem .8rem; border-bottom: 1px solid var(--bordo); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--sfondo); }
+
+/* Card-list per bollette su mobile */
+.bolletta-card {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: .9rem 1rem;
+  margin-bottom: .6rem;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .6rem;
+  border-left: 4px solid var(--bordo);
+}
+.bolletta-card.da-pagare { border-left-color: var(--arancio); }
+.bolletta-card.pagata    { border-left-color: var(--verde-chiaro); opacity: .85; }
+.bolletta-card.scaduta   { border-left-color: var(--rosso); }
+.bolletta-tipo-icon { font-size: 1.8rem; }
+.bolletta-info { min-width: 0; }
+.bolletta-tipo  { font-weight: 700; font-size: .95rem; }
+.bolletta-sub   { font-size: .8rem; color: var(--testo-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bolletta-importo { font-size: 1.1rem; font-weight: 700; text-align: right; white-space: nowrap; }
+.bolletta-azioni { grid-column: 1 / -1; display: flex; gap: .5rem; justify-content: flex-end; padding-top: .4rem; border-top: 1px solid var(--bordo); }
+
+/* ── BADGE ──────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .2rem .6rem;
+  border-radius: 20px;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge-success { background: #d1e7dd; color: #0a3622; }
+.badge-danger  { background: #f8d7da; color: #58151c; }
+.badge-warning { background: #fff3cd; color: #664d03; }
+.badge-info    { background: #cff4fc; color: #055160; }
+.badge-normal  { background: #e9ecef; color: #495057; }
+
+/* ── MESSAGGI BACHECA ───────────────────────────────────────────── */
+.messaggio-card {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: .9rem 1rem;
+  margin-bottom: .6rem;
+  border-left: 4px solid var(--bordo);
+}
+.messaggio-card.urgente    { border-left-color: var(--rosso); }
+.messaggio-card.importante { border-left-color: var(--arancio); }
+.messaggio-card.normale    { border-left-color: var(--verde-chiaro); }
+.messaggio-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .4rem;
+}
+.messaggio-testo { font-size: .95rem; line-height: 1.5; word-break: break-word; }
+.messaggio-meta  { font-size: .78rem; color: var(--testo-muted); margin-top: .4rem; }
+
+/* Piede della card: data di scadenza in evidenza (colore in base allo stato) */
+.messaggio-footer { margin-top: .5rem; }
+.messaggio-scadenza {
+  font-size: .85rem;
+  font-weight: 700;
+}
+.messaggio-scadenza.ok     { color: var(--testo); }
+.messaggio-scadenza.warn   { color: #b5650a; }
+.messaggio-scadenza.danger { color: var(--rosso); }
+
+/* Autore/data creazione: tenue, piccolo, allineato a destra sotto i pulsanti
+   (stessa impostazione della vecchia .messaggio-meta) */
+.messaggio-autore-meta {
+  font-size: .72rem;
+  color: var(--testo-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Messaggio concluso: card "spenta", resta leggibile ma visivamente in secondo piano */
+.messaggio-card.concluso {
+  opacity: .62;
+  filter: grayscale(.4);
+  border-left-color: var(--testo-muted) !important;
+}
+.messaggio-card.concluso .messaggio-testo { text-decoration: line-through; text-decoration-color: var(--testo-muted); }
+.messaggio-nota {
+  font-size: .85rem;
+  font-style: italic;
+  color: var(--testo-muted);
+  background: var(--sfondo);
+  border-radius: var(--radius);
+  padding: .45rem .65rem;
+  margin-top: .45rem;
+}
+
+/* Coda "Conclusi": collassata di default, si apre con un click su summary */
+.conclusi-box { margin-top: 1.5rem; }
+.conclusi-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--testo-muted);
+  padding: .5rem 0;
+  list-style: none;
+}
+.conclusi-box summary::-webkit-details-marker { display: none; }
+.conclusi-box summary::before { content: '▸ '; }
+.conclusi-box[open] summary::before { content: '▾ '; }
+
+/* ── MODALE generico (popup nota di conclusione) ──────────────────── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.45);
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+}
+.modal-overlay.show { display: flex; }
+.modal-box {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 1.25rem;
+  max-width: 420px;
+  width: 100%;
+  /* Se il contenuto è più alto dello schermo (es. modale di ritaglio foto
+     su mobile), scorre dentro la modale invece di spingere i pulsanti
+     fuori dallo schermo senza modo di raggiungerli. */
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+.modal-title { font-weight: 700; color: var(--verde-scuro); font-size: 1.05rem; }
+
+/* ── LOGIN PAGE ─────────────────────────────────────────────────── */
+.login-box {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 24px rgba(0,0,0,.12);
+  padding: 2rem 1.5rem;
+  width: 100%;
+  max-width: 380px;
+  text-align: center;
+}
+.login-logo     { font-size: 3rem; margin-bottom: .4rem; }
+.login-title    { font-size: 1.5rem; font-weight: 700; color: var(--verde-scuro); }
+.login-subtitle { color: var(--testo-muted); font-size: .9rem; margin-bottom: 1.5rem; }
+
+/* ── PAGE HEADER ────────────────────────────────────────────────── */
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.page-title { font-size: 1.2rem; font-weight: 700; color: var(--verde-scuro); }
+
+/* ── ACCESSO RAPIDO HOME ────────────────────────────────────────── */
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: .6rem;
+  margin-bottom: .75rem;
+}
+.quick-card {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 1.1rem .75rem;
+  text-align: center;
+  text-decoration: none;
+  color: var(--testo);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4rem;
+  transition: transform .15s, box-shadow .15s;
+  min-height: 80px;
+  justify-content: center;
+}
+.quick-card:active { transform: scale(.96); }
+.quick-card:hover  { box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.quick-card-icon   { font-size: 1.8rem; }
+.quick-card-label  { font-size: .8rem; font-weight: 700; color: var(--verde-scuro); line-height: 1.2; }
+
+/* ── FILTRI COMPATTI ────────────────────────────────────────────── */
+.filtri-bar {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: .6rem .75rem;
+  margin-bottom: .75rem;
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.filtri-bar select,
+.filtri-bar input[type="number"] {
+  flex: 1;
+  min-width: 90px;
+  padding: .45rem .7rem;
+  font-size: .9rem;
+  border: 1.5px solid var(--bordo);
+  border-radius: 8px;
+  background: var(--sfondo);
+  color: var(--testo);
+  min-height: 40px;
+  -webkit-appearance: none;
+}
+
+/* ── GRAFICI (placeholder) ──────────────────────────────────────── */
+.grafico-placeholder {
+  background: var(--verde-bg);
+  border-radius: var(--radius);
+  padding: 2rem;
+  text-align: center;
+  color: var(--verde-scuro);
+  font-size: .9rem;
+}
+
+/* ── UTILITIES ──────────────────────────────────────────────────── */
+.text-muted   { color: var(--testo-muted); }
+.text-center  { text-align: center; }
+.text-right   { text-align: right; }
+.text-danger  { color: var(--rosso); }
+.text-success { color: var(--verde); }
+.text-warning { color: var(--arancio); }
+.fw-bold      { font-weight: 700; }
+.mt-1 { margin-top: .5rem; }
+.mt-2 { margin-top: 1rem; }
+.mb-1 { margin-bottom: .5rem; }
+.mb-2 { margin-bottom: 1rem; }
+.d-flex { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.vuoto {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--testo-muted);
+  font-size: .95rem;
+}
+.vuoto-icon { font-size: 3rem; margin-bottom: .5rem; }
+.divider { border: none; border-top: 1px solid var(--bordo); margin: .75rem 0; }
+
+/* ── SAFE AREA iPhone ───────────────────────────────────────────── */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  body { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom)); }
+  .bottombar { padding-bottom: env(safe-area-inset-bottom); height: calc(var(--bottombar-h) + env(safe-area-inset-bottom)); }
+}
+
+/* ── DROPDOWN NAV (desktop) ─────────────────────────────────── */
+.nav-dropdown { position: relative; display: flex; align-items: center; }
+.nav-dropdown > a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.nav-dropdown-menu {
+  display: none;
+  position: absolute;
+  /* Attaccato subito sotto il link (niente gap): un gap qui crea una zona
+     "morta" che su Chrome desktop fa richiudere la tendina mentre il mouse
+     si sposta dal link al menu, rendendo difficile selezionare le voci. */
+  top: 100%;
+  left: 0;
+  min-width: 180px;
+  background: var(--verde-scuro);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.3);
+  overflow: hidden;
+  z-index: 300;
+}
+.nav-dropdown.open .nav-dropdown-menu { display: block; }
+.nav-dropdown-menu a {
+  display: block;
+  padding: .55rem 1rem;
+  color: rgba(255,255,255,.85);
+  text-decoration: none;
+  font-size: .85rem;
+  transition: background .12s;
+}
+.nav-dropdown-menu a:hover { background: var(--verde); color: white; }
+.dropdown-divider {
+  border-top: 1px solid rgba(255,255,255,.15);
+  margin: .2rem 0;
+}
+
+/* ── OTTIMIZZAZIONI MOBILE BOLLETTE ─────────────────────────── */
+
+/* Contenitore grafico: altezza FISSA esplicita.
+   Necessario su mobile (Safari iOS in particolare): se si lascia che Chart.js
+   mantenga l'aspect-ratio di default mentre il CSS limita solo il canvas con
+   max-height, le due logiche di dimensionamento entrano in conflitto e il
+   grafico viene disegnato a una risoluzione sbagliata e poi schiacciato/
+   deformato dal browser. Per questo i template impostano anche
+   maintainAspectRatio:false e avvolgono il <canvas> in .chart-wrap. */
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 280px;
+}
+@media (min-width: 768px) {
+  .chart-wrap { height: 340px; }
+}
+.chart-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Grafici "andamento" (luce/gas/acqua): tanti punti nel tempo → il canvas è
+   reso più largo della larghezza visibile e si scorre orizzontalmente,
+   invece di schiacciare anni di dati in pochi pixel */
+.chart-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.chart-scroll .chart-wrap {
+  width: auto; /* la larghezza viene impostata via JS in base al numero di punti */
+}
+
+/* Riga che affianca alla zona scrollabile del grafico due mini-grafici
+   "solo asse": restano fermi ai bordi laterali (sinistra/destra) mentre
+   .chart-scroll, al centro, continua a scorrere in orizzontale col dito. */
+.chart-scroll-outer {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+.chart-scroll-outer .chart-scroll {
+  flex: 1 1 auto;
+  min-width: 0; /* indispensabile: un figlio flex non si restringe sotto il proprio contenuto senza questo, e lo scroll interno smetterebbe di funzionare */
+}
+/* Colonna dell'asse fisso: NON contiene più un secondo canvas Chart.js (vedi
+   grafico-assi-fissi.js) — le tacche numeriche e il titolo (kWh/Smc/mc, €)
+   sono `<span>` di testo puro, posizionati via JS uno per uno alla stessa
+   altezza in pixel della tacca corrispondente sul grafico vero. La
+   larghezza della colonna la imposta il JS in base al testo più largo che
+   deve contenere (niente più spazio sprecato, niente più numeri tagliati). */
+.chart-axis {
+  flex: 0 0 auto;
+  position: relative;
+  height: 280px;
+}
+@media (min-width: 768px) {
+  .chart-axis { height: 340px; }
+}
+.chart-axis-tacca {
+  position: absolute;
+  font-weight: 600;
+  color: #212529;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.chart-axis-titolo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #495057;
+  white-space: nowrap;
+}
+
+/* Legenda statica sotto il grafico scrollabile: rimane ferma mentre si
+   scorre il trend orizzontalmente (la legenda built-in di Chart.js è
+   dentro il canvas e scorre con lui; questa è fuori dallo scroll). */
+.chart-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .55rem 1.6rem;
+  padding: .7rem 1rem .5rem;
+}
+.chart-legenda-item {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+  font-size: .85rem;
+  font-weight: 600;
+  user-select: none;
+  transition: opacity .15s;
+}
+.chart-legenda-item.nascosto { opacity: .35; }
+.chart-legenda-box {
+  display: inline-block;
+  width: 22px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Card bolletta: layout compatto su mobile */
+.bolletta-card {
+  background: var(--bianco);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: .75rem 1rem;
+  margin-bottom: .6rem;
+  display: grid;
+  grid-template-columns: 2.2rem 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: start;
+  gap: .3rem .6rem;
+  border-left: 4px solid var(--bordo);
+}
+.bolletta-tipo-icon {
+  font-size: 1.5rem;
+  grid-row: 1 / 2;
+  padding-top: .1rem;
+}
+.bolletta-info {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+.bolletta-tipo {
+  font-weight: 700;
+  font-size: .9rem;
+  line-height: 1.3;
+}
+.bolletta-sub {
+  font-size: .78rem;
+  color: var(--testo-muted);
+  margin-top: .1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bolletta-importo {
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+  grid-column: 3;
+  grid-row: 1;
+}
+.bolletta-azioni {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  gap: .4rem;
+  justify-content: flex-end;
+  padding-top: .4rem;
+  border-top: 1px solid var(--bordo);
+  margin-top: .1rem;
+}
+
+/* ── CAMPI CALCOLATI NEI FORM ───────────────────────────────── */
+.calc-field {
+  background: #f0f7f4 !important;
+  color: var(--verde-scuro) !important;
+  font-weight: 600;
+  border-color: var(--verde-chiaro) !important;
+}
+.calc-badge {
+  display: inline-block;
+  font-size: .7rem;
+  font-weight: 700;
+  color: var(--verde);
+  background: var(--verde-bg);
+  padding: .1rem .4rem;
+  border-radius: 10px;
+  margin-left: .3rem;
+  vertical-align: middle;
+}
+
+/* ── ABBONAMENTI ─────────────────────────────────────────────── */
+.abbonamento-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--bordo);
+}
+.abbonamento-row:last-child { border-bottom: none; }
+.abbonamento-info { flex: 1; min-width: 0; }
+.abbonamento-azioni { display: flex; gap: .4rem; flex-shrink: 0; }
+
+/* ── SCADENZE ─────────────────────────────────────────────────── */
+.scadenza-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--bordo);
+  border-left: 4px solid var(--bordo);
+  padding-left: .6rem;
+  margin-left: -.6rem;
+}
+.scadenza-row:last-child { border-bottom: none; }
+.scadenza-icon { font-size: 1.5rem; flex-shrink: 0; }
+.scadenza-info { flex: 1; min-width: 0; }
+.scadenza-azioni { display: flex; gap: .4rem; flex-shrink: 0; }
+
+.scadenza-row.scaduta  { border-left-color: var(--rosso); background: #fff5f5; }
+.scadenza-row.oggi     { border-left-color: var(--rosso); }
+.scadenza-row.urgente  { border-left-color: var(--arancio); }
+.scadenza-row.vicina   { border-left-color: var(--giallo); }
+.scadenza-row.lontana  { border-left-color: var(--verde-chiaro); }
+.scadenza-row.eseguita { border-left-color: var(--verde); opacity: .6; }
+
+.mese-corrente {
+  border: 2px solid var(--verde-chiaro);
+  background: linear-gradient(to bottom, var(--verde-bg) 0%, white 8%);
+}
+
+/* ── DROPDOWN UTENTE (Profilo · Utenti · Esci) ─────────────────── */
+.user-dropdown {
+  margin-left: auto;
+}
+.user-dropdown-trigger {
+  color: rgba(255,255,255,.9);
+  text-decoration: none;
+  padding: .4rem .85rem;
+  border-radius: 8px;
+  font-size: .9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background .15s;
+  display: inline-block;
+}
+.user-dropdown-trigger:hover { background: rgba(255,255,255,.12); }
+
+.user-dropdown-menu {
+  right: 0;
+  left: auto;
+}
+.dropdown-logout { color: #ffb3b3 !important; }
+.dropdown-logout:hover { background: var(--rosso) !important; color: white !important; }
+
+/* ── DOCUMENTI — slot foto + tool di ritaglio/calibrazione ──────── */
+.foto-slot {
+  border: 1.5px dashed var(--bordo);
+  border-radius: var(--radius);
+  padding: .75rem;
+  margin-bottom: .9rem;
+}
+.foto-anteprima {
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 3/2;
+  background: var(--sfondo);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: .6rem;
+}
+.foto-anteprima img { width: 100%; height: 100%; object-fit: contain; }
+.foto-placeholder { color: var(--testo-muted); font-size: .85rem; }
+
+/* ── DOCUMENTI — versioni precedenti archiviate ──────────────────── */
+.versioni-box { margin-top: 1.5rem; }
+.versioni-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--testo-muted);
+  padding: .5rem 0;
+  list-style: none;
+}
+.versioni-box summary::-webkit-details-marker { display: none; }
+.versioni-box summary::before { content: '▸ '; }
+.versioni-box[open] summary::before { content: '▾ '; }
+.versione-riga {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  padding: .6rem 0;
+  border-top: 1px solid var(--bordo);
+}
+.versione-foto { display: flex; gap: .4rem; flex-shrink: 0; }
+.versione-foto img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--bordo);
+}
+
+.crop-modal .modal-box { max-width: 640px; }
+.crop-canvas-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #222;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: .75rem 0;
+  touch-action: none;
+}
+/* max-height evita che una foto scattata in verticale (es. un documento
+   fotografato con lo smartphone) riempia da sola più altezza dello
+   schermo: si adatta mantenendo le proporzioni invece di spingere la
+   modale fuori dalla vista. */
+.crop-canvas-wrap canvas {
+  max-width: 100%;
+  max-height: 50vh;
+  width: auto;
+  height: auto;
+  display: block;
+  cursor: move;
+}
+.crop-toolbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.crop-toolbar label { font-size: .82rem; color: var(--testo-muted); white-space: nowrap; }
+
+/* ── MODALE FOTOCAMERA CON RIQUADRO GUIDA ──────────────────────────── */
+.camera-modal .modal-box { max-width: 480px; background: #111; }
+.camera-modal .modal-title { color: #fff; }
+.camera-video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: .75rem 0;
+}
+.camera-video-wrap video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Riquadro tratteggiato che aiuta a centrare/inquadrare il documento prima
+   dello scatto: proporzioni di un documento tipo (carta d'identità/tessera),
+   è solo una guida visiva — non ritaglia né limita in alcun modo lo scatto. */
+.camera-guida {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 84%;
+  aspect-ratio: 1.586 / 1;
+  transform: translate(-50%, -50%);
+  border: 3px dashed rgba(255,255,255,.85);
+  border-radius: 10px;
+  box-shadow: 0 0 0 2000px rgba(0,0,0,.35);
+  pointer-events: none;
+}
+.camera-modal .text-muted { color: rgba(255,255,255,.75) !important; }
+.crop-toolbar input[type="range"] {
+  flex: 1;
+  min-width: 120px;
+  min-height: 30px;   /* area di tocco più alta sullo slider, oltre al solo cursore */
+}
+.crop-btn-rotazione {
+  flex: 1;
+  min-width: 90px;
+  min-height: 48px;   /* più grande del normale .btn-sm, pensato per il tocco */
+  font-size: 1rem;
+}
+/* ── Bacheca: nascondi testo dei pulsanti su mobile ─────────────────────── */
+@media (max-width: 767px) {
+  .btn-testo { display: none; }
+}
+
+/* ── Idee per l'app (elenco puntato collettivo) ─────────────────────────── */
+.idee-titolo { font-size: 1rem; margin: 1.25rem 0 .5rem; }
+.idee-lista { list-style: disc; padding-left: 1.4rem; margin: 0; }
+.idea-item {
+  margin-bottom: .6rem;
+  padding: .55rem .75rem;
+  background: var(--bianco, #fff);
+  border-radius: var(--radius, 8px);
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.idea-item::marker { color: var(--verde, #2d6a4f); }
+.idea-testo { white-space: pre-wrap; font-size: .95rem; }
+.idea-meta { font-size: .75rem; color: var(--testo-muted, #888); margin-top: .25rem; }
+.idea-nota { font-size: .82rem; margin-top: .3rem; color: var(--testo-muted, #666); }
+.idea-azioni { display: flex; gap: .4rem; align-items: flex-start; flex-wrap: wrap; margin-top: .4rem; }
+.idea-item.eseguita .idea-testo,
+.idea-item.non_applicabile .idea-testo { color: var(--testo-muted, #888); }
+.idea-item.non_applicabile .idea-testo { text-decoration: line-through; }
+.idea-gestisci summary { list-style: none; display: inline-block; }
+.idea-gestisci summary::-webkit-details-marker { display: none; }
+
+/* ── Bacheca: allegati (immagini e PDF) ─────────────────────────────────── */
+.messaggio-allegati { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.allegato-img img {
+  width: 84px; height: 84px; object-fit: cover;
+  border-radius: 6px; border: 1px solid rgba(0,0,0,.12); display: block;
+}
+.allegato-file {
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .3rem .6rem; border-radius: 6px; font-size: .82rem;
+  background: #e9ecef; color: inherit; text-decoration: none; max-width: 240px;
+}
+.allegato-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.allegati-esistenti { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .5rem; }
+.allegati-esistenti label { display: flex; align-items: center; gap: .4rem; font-size: .88rem; cursor: pointer; }
+.messaggio-promemoria { font-size: .75rem; color: var(--testo-muted, #888); margin-top: .25rem; }
+.notifiche-box {
+  border: 1px solid rgba(0,0,0,.1); border-radius: var(--radius, 8px);
+  padding: .7rem .85rem; margin-bottom: 1rem; background: rgba(0,0,0,.02);
+}
+.notifiche-titolo { font-weight: 700; margin-bottom: .5rem; }
+
+/* ── Impostazioni: pagina unica a gruppi ────────────────────────────────── */
+.impostazioni-gruppo { margin-bottom: 1.75rem; scroll-margin-top: 80px; }
+.impostazioni-gruppo-titolo {
+  font-size: 1.1rem; margin: 0 0 .6rem; padding-bottom: .35rem;
+  border-bottom: 2px solid var(--verde, #2d6a4f);
+}
+.salto-sezione { scroll-margin-top: 80px; }   /* destinazione dei pulsanti-indice (Backup e sistema) */

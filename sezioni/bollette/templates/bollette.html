@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Bollette — {{ nome_casa }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">⚡ Bollette</div>
+</div>
+
+<!-- Contatori utenze -->
+<div class="dashboard-grid">
+  <a href="{{ url_for('bollette.luce') }}" class="stat-card" style="text-decoration:none;cursor:pointer">
+    <div class="stat-icon">💡</div>
+    <div>
+      <div class="stat-valore">{{ luce_count }}</div>
+      <div class="stat-label">Bollette Luce</div>
+      {% if last_luce %}<div class="text-muted" style="font-size:.75rem">ultima: {{ last_luce.data_fine | data_it }}</div>{% endif %}
+    </div>
+  </a>
+  <a href="{{ url_for('bollette.gas') }}" class="stat-card" style="text-decoration:none;cursor:pointer">
+    <div class="stat-icon">🔥</div>
+    <div>
+      <div class="stat-valore">{{ gas_count }}</div>
+      <div class="stat-label">Bollette Gas</div>
+      {% if last_gas %}<div class="text-muted" style="font-size:.75rem">ultima: {{ last_gas.data_fine | data_it }}</div>{% endif %}
+    </div>
+  </a>
+  <a href="{{ url_for('bollette.acqua') }}" class="stat-card" style="text-decoration:none;cursor:pointer">
+    <div class="stat-icon">💧</div>
+    <div>
+      <div class="stat-valore">{{ acqua_count }}</div>
+      <div class="stat-label">Bollette Acqua</div>
+      {% if last_acqua %}<div class="text-muted" style="font-size:.75rem">ultima: {{ last_acqua.data_fine | data_it }}</div>{% endif %}
+    </div>
+  </a>
+</div>
+
+<!-- Riepilogo annuale -->
+{% if riepilogo %}
+<div class="card">
+  <div class="card-header"><div class="card-title">📊 Riepilogo annuale</div></div>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Anno</th><th>💡 Luce</th><th>🔥 Gas</th><th>💧 Acqua</th><th>Totale</th></tr></thead>
+      <tbody>
+      {% for r in riepilogo | reverse %}
+        <tr>
+          <td><strong>{{ r.anno }}</strong></td>
+          <td>{{ r.luce | euro }}</td>
+          <td>{{ r.gas | euro }}</td>
+          <td>{{ r.acqua | euro }}</td>
+          <td><strong>{{ r.totale | euro }}</strong></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Grafico spese annuali -->
+{% if anni %}
+<div class="card">
+  <div class="card-header"><div class="card-title">📈 Andamento spese</div></div>
+  <div class="chart-wrap"><canvas id="chartAnno"></canvas></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}{% if anni %}
+<script>
+new Chart(document.getElementById('chartAnno'), {
+  type: 'bar',
+  data: {
+    labels: {{ anni | safe }},
+    datasets: [
+      { label: 'Luce', data: {{ luce | safe }}, backgroundColor: '#f4a261' },
+      { label: 'Gas',  data: {{ gas | safe }},  backgroundColor: '#e76f51' },
+      { label: 'Acqua',data: {{ acqua | safe }},backgroundColor: '#457b9d' },
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 13, weight: '600' } } },
+      tooltip: { titleFont: { size: 13 }, bodyFont: { size: 13 } }
+    },
+    scales: {
+      x: { stacked: true, ticks: { font: { size: 12 } } },
+      y: { stacked: true, ticks: { font: { size: 12 } } }
+    }
+  }
+});
+</script>
+{% endif %}{% endblock %}

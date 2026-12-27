@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}Backup e sistema — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">🗄️ Backup e sistema</div>
+</div>
+
+<!-- Indice: ogni pulsante porta alla sezione sottostante di questa pagina -->
+<div class="d-flex impostazioni-indice" style="gap:.4rem;flex-wrap:wrap;margin-bottom:1rem">
+  <a href="#backup-sistema" class="btn btn-sm btn-secondary">📦 Backup sistema</a>
+  <a href="#backup-dati" class="btn btn-sm btn-secondary">🔄 Backup dati</a>
+  <a href="#storico-backup" class="btn btn-sm btn-secondary">🧾 Storico</a>
+  <a href="#aggiorna-codice" class="btn btn-sm btn-secondary">⬇️ Aggiornamento</a>
+  <a href="#riavvio-servizio" class="btn btn-sm btn-secondary">🔁 Riavvio servizio</a>
+  <a href="#riavvio-raspberry" class="btn btn-sm btn-secondary">⚠️ Riavvio Raspberry</a>
+</div>
+
+<!-- BACKUP SISTEMA (manuale) -->
+<div class="card salto-sezione" id="backup-sistema">
+  <div class="card-header"><div class="card-title">📦 Backup del sistema</div></div>
+  <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
+    Copia completa dell'app (codice, database, documenti caricati), zippata e archiviata su
+    Google Drive nella cartella <strong>ManageYuHome backup › Sistema</strong>. Utile prima di un
+    aggiornamento importante o come snapshot completo occasionale.
+  </div>
+  <form method="post" action="{{ url_for('impostazioni.backup_sistema_esegui') }}">
+    <button type="submit" class="btn btn-primary">📦 Esegui backup sistema ora</button>
+  </form>
+</div>
+
+<!-- BACKUP DATI (automatico + manuale) -->
+<div class="card salto-sezione" id="backup-dati">
+  <div class="card-header"><div class="card-title">🔄 Backup automatico dei dati</div></div>
+  <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
+    Solo database e documenti (foto/scansioni caricate) su Google Drive, nella cartella
+    <strong>ManageYuHome backup › Dati</strong>. Gira da solo ogni giorno di notte e decide se è
+    il momento in base alla frequenza scelta qui sotto.
+  </div>
+
+  <form method="post" style="margin-bottom:.75rem">
+    <div class="form-row" style="align-items:flex-end">
+      <div class="form-group" style="flex:1">
+        <label class="form-label">Frequenza</label>
+        <select class="form-control" name="backup_auto_frequenza">
+          {% for chiave, etichetta in frequenze.items() %}
+          <option value="{{ chiave }}" {% if chiave == frequenza %}selected{% endif %}>{{ etichetta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <button type="submit" class="btn btn-secondary">💾 Salva frequenza</button>
+      </div>
+    </div>
+  </form>
+
+  <form method="post" action="{{ url_for('impostazioni.backup_dati_esegui') }}">
+    <button type="submit" class="btn btn-primary">🔄 Esegui backup dati ora</button>
+  </form>
+</div>
+
+<!-- STORICO -->
+<div class="card salto-sezione" id="storico-backup">
+  <div class="card-header"><div class="card-title">🧾 Storico backup</div></div>
+  {% if not log %}
+    <div class="text-muted" style="font-size:.88rem">Nessun backup eseguito finora.</div>
+  {% else %}
+  <div style="overflow-x:auto">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Tipo</th>
+          <th>Avviato</th>
+          <th>Esito</th>
+          <th>Dettaglio</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for riga in log %}
+        <tr>
+          <td>{{ '📦 Sistema' if riga.tipo == 'sistema' else '🔄 Dati' }}</td>
+          <td>{{ riga.avviato_il }}</td>
+          <td>
+            {% if riga.esito == 'ok' %}
+              <span class="badge badge-success">✓ Riuscito</span>
+            {% elif riga.esito == 'errore' %}
+              <span class="badge badge-danger">✗ Fallito</span>
+            {% else %}
+              <span class="badge badge-info">⏳ In corso</span>
+            {% endif %}
+          </td>
+          <td style="font-size:.85rem">{{ riga.messaggio or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<!-- AGGIORNA CODICE -->
+<div class="card salto-sezione" id="aggiorna-codice">
+  <div class="card-header"><div class="card-title">🔄 Aggiorna codice</div></div>
+  <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
+    Scarica l'ultima versione del codice dal repository e riavvia il servizio in automatico.
+    Non tocca mai database, documenti caricati o credenziali.
+  </div>
+  <form method="post" action="{{ url_for('impostazioni.aggiorna_codice_route') }}"
+        onsubmit="return confirm('Scaricare l\'ultima versione del codice e riavviare il servizio?');">
+    <button type="submit" class="btn btn-primary">🔄 Aggiorna codice e riavvia</button>
+  </form>
+</div>
+
+<!-- RIAVVIO SERVIZIO -->
+<div class="card salto-sezione" id="riavvio-servizio">
+  <div class="card-header"><div class="card-title">🔁 Riavvio servizio ManageYuHome</div></div>
+  <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
+    Riavvia solo l'app (necessario dopo un aggiornamento di template/CSS/JS). L'app torna
+    disponibile dopo pochi secondi.
+  </div>
+  <form method="post" action="{{ url_for('impostazioni.riavvia_servizio_route') }}"
+        onsubmit="return confirm('Riavviare il servizio ManageYuHome? L\\'app sarà irraggiungibile per qualche secondo.');">
+    <button type="submit" class="btn btn-warning">🔁 Riavvia servizio</button>
+  </form>
+</div>
+
+<!-- RIAVVIO RASPBERRY -->
+<div class="card salto-sezione" id="riavvio-raspberry" style="border:1.5px solid var(--rosso)">
+  <div class="card-header"><div class="card-title">⚠️ Riavvio Raspberry Pi</div></div>
+  <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
+    Riavvia <strong>l'intera Raspberry Pi</strong> (non solo l'app): tutti i servizi che gira
+    (non solo ManageYuHome) saranno interrotti per circa un minuto.
+  </div>
+  <form method="post" action="{{ url_for('impostazioni.riavvia_raspberry_route') }}"
+        onsubmit="return confirm('Sei sicuro di voler riavviare l\\'intera Raspberry Pi? Tutti i servizi (non solo ManageYuHome) saranno interrotti per circa un minuto.');">
+    <button type="submit" class="btn btn-danger">⚠️ Riavvia Raspberry Pi</button>
+  </form>
+</div>
+
+{% endblock %}

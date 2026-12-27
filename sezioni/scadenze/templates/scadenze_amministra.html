@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Amministra Scadenze — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">📋 Amministra scadenze</div>
+  <div class="d-flex">
+    <a href="{{ url_for('scadenze.index') }}" class="btn btn-secondary">← Scadenzario</a>
+    <a href="{{ url_for('scadenze.nuova') }}" class="btn btn-primary">+ Nuova</a>
+  </div>
+</div>
+
+<!-- FILTRI -->
+<div class="filtri-bar">
+  <form method="get" style="display:contents">
+    <select name="gruppo_id" onchange="this.form.submit()"
+            style="flex:2;min-width:140px;padding:.45rem .7rem;font-size:.9rem;border:1.5px solid var(--bordo);border-radius:8px;background:var(--sfondo);min-height:40px">
+      <option value="">Tutti i gruppi</option>
+      {% for g in gruppi %}
+        <option value="{{ g.id }}" {% if filtro_gruppo==g.id %}selected{% endif %}>{{ g.icona }} {{ g.nome }}</option>
+      {% endfor %}
+    </select>
+    <select name="stato" onchange="this.form.submit()"
+            style="flex:1;min-width:120px;padding:.45rem .7rem;font-size:.9rem;border:1.5px solid var(--bordo);border-radius:8px;background:var(--sfondo);min-height:40px">
+      <option value="">Tutti gli stati</option>
+      <option value="attive"   {% if filtro_stato=='attive'   %}selected{% endif %}>Attive</option>
+      <option value="eseguite" {% if filtro_stato=='eseguite' %}selected{% endif %}>Eseguite</option>
+    </select>
+    {% if filtro_gruppo or filtro_stato %}
+      <a href="{{ url_for('scadenze.amministra') }}" class="btn btn-sm btn-secondary">✕</a>
+    {% endif %}
+  </form>
+</div>
+
+<!-- TABELLA -->
+{% if scadenze %}
+<div class="card" style="padding:0">
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Gruppo</th><th>Tipo</th><th>Data</th><th>Importo</th>
+          <th>Ricorrenza</th><th>Stato</th><th style="width:1%">Azioni</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for s in scadenze %}
+        <tr>
+          <td>{{ s.gruppo.icona }} {{ s.gruppo.nome }}</td>
+          <td>{{ s.tipo }}</td>
+          <td>{{ s.data | data_it }}</td>
+          <td>{{ s.importo | euro if s.importo else '—' }}</td>
+          <td>
+            {% if s.ricorrente %}🔁 {{ s.frequenza_label }}{% else %}—{% endif %}
+          </td>
+          <td>
+            {% if s.eseguita %}
+              <span class="badge badge-success">✅ Eseguita</span>
+            {% elif s.stato == 'scaduta' %}
+              <span class="badge badge-danger">⛔ Scaduta</span>
+            {% elif s.stato in ['oggi','urgente'] %}
+              <span class="badge badge-danger">{{ s.giorni_mancanti }} gg</span>
+            {% elif s.stato == 'vicina' %}
+              <span class="badge badge-warning">{{ s.giorni_mancanti }} gg</span>
+            {% else %}
+              <span class="badge badge-normal">{{ s.giorni_mancanti }} gg</span>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap">
+            <div class="d-flex" style="flex-wrap:nowrap">
+              {% if not s.eseguita %}
+                <button type="button" class="btn btn-sm btn-success"
+                        onclick='apriModaleEseguiScadenza({{ s.id }}, {{ s.tipo|tojson }}, {{ s.gruppo.nome|tojson }}, {{ s.importo|tojson }}, {{ s.note|tojson }}, {{ 1 if s.ricorrente else 0 }})'>✓</button>
+              {% endif %}
+              <a href="{{ url_for('scadenze.modifica', id=s.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+              <form method="post" action="{{ url_for('scadenze.elimina', id=s.id) }}"
+                    style="display:inline" onsubmit="return confirm('Eliminare questa scadenza?')">
+                <button type="submit" class="btn btn-sm btn-danger">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessuna scadenza trovata con questi filtri.
+</div>
+{% endif %}
+
+{% include '_esegui_modale.html' %}
+
+{% endblock %}

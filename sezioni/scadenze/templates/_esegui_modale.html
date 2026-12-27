@@ -1,0 +1,52 @@
+<!-- MODALE: segna scadenza come eseguita (permette di aggiornare spesa e note prima di confermare) -->
+<div id="modalEseguiScadenza" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-title">✓ Segna come eseguita</div>
+    <p class="text-muted" style="font-size:.85rem;margin:.2rem 0 .75rem" id="modalEseguiInfo"></p>
+    <form method="POST" id="formEseguiScadenza">
+      <div class="form-group">
+        <label class="form-label" for="modalEseguiImporto">Spesa (€)</label>
+        <input type="number" step="0.01" min="0" class="form-control"
+               id="modalEseguiImporto" name="importo" placeholder="Es. 120.00">
+      </div>
+      <div class="form-group" style="margin-top:.6rem">
+        <label class="form-label" for="modalEseguiNote">Note</label>
+        <textarea class="form-control" id="modalEseguiNote" name="note" rows="3"
+                  placeholder="Note opzionali…"></textarea>
+      </div>
+      <div style="display:flex;gap:.5rem;margin-top:.75rem;justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="chiudiModaleEseguiScadenza()">Annulla</button>
+        <button type="submit" class="btn btn-success">✔️ Conferma</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+// ── MODALE "Segna come eseguita" (scadenze) ────────────────────────────────
+// Stesso trucco usato per la modale "Concludi" in bacheca: genero l'URL con
+// id=0 e sostituisco lo 0 finale con l'id reale, così non serve toccare il
+// backend per costruire l'azione del form.
+var BASE_ESEGUI_SCADENZA = "{{ url_for('scadenze.esegui', id=0) }}";
+
+function apriModaleEseguiScadenza(id, tipo, gruppo, importo, note, ricorrente) {
+  var form = document.getElementById('formEseguiScadenza');
+  form.action = BASE_ESEGUI_SCADENZA.replace(/\/0$/, '/' + id);
+  document.getElementById('modalEseguiImporto').value = (importo === null || importo === undefined) ? '' : importo;
+  document.getElementById('modalEseguiNote').value = note || '';
+  var info = gruppo + ' — ' + tipo + (ricorrente ? ' · verrà generata la prossima scadenza.' : '');
+  document.getElementById('modalEseguiInfo').textContent = info;
+  document.getElementById('modalEseguiScadenza').classList.add('show');
+}
+
+function chiudiModaleEseguiScadenza() {
+  document.getElementById('modalEseguiScadenza').classList.remove('show');
+}
+
+document.getElementById('modalEseguiScadenza').addEventListener('click', function(e) {
+  if (e.target === this) chiudiModaleEseguiScadenza();
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') chiudiModaleEseguiScadenza();
+});
+</script>

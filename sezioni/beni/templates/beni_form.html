@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Modifica' if record else 'Nuovo' }} bene — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">{{ '✏️ Modifica bene' if record else '🧰 Nuovo bene' }}</div>
+  <a href="{{ url_for('beni.dettaglio', id=record.id) if record else url_for('beni.index') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+<div class="card">
+  <form method="post">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Nome *</label>
+        <input class="form-control" type="text" name="nome" required placeholder="es. Lavatrice, Panda, Casa al mare"
+               value="{{ record.nome if record else '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo *</label>
+        <select class="form-control" name="tipo_bene" id="campo-tipo-bene">
+          {% for k, t in tipi.items() %}
+          <option value="{{ k }}" {% if record and record.tipo_bene == k %}selected{% endif %}>{{ t.icona }} {{ t.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Marca</label>
+        <input class="form-control" type="text" name="marca" value="{{ record.marca if record and record.marca else '' }}"></div>
+      <div class="form-group"><label class="form-label">Modello</label>
+        <input class="form-control" type="text" name="modello" value="{{ record.modello if record and record.modello else '' }}"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Matricola / n. di serie / targa / telaio</label>
+      <input class="form-control" type="text" name="matricola" value="{{ record.matricola if record and record.matricola else '' }}">
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Data di acquisto</label>
+        <input class="form-control" type="date" name="data_acquisto" value="{{ record.data_acquisto if record and record.data_acquisto else '' }}"></div>
+      <div class="form-group"><label class="form-label">Prezzo (€)</label>
+        <input class="form-control" type="text" inputmode="decimal" name="prezzo" value="{{ record.prezzo if record and record.prezzo is not none else '' }}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Negozio / venditore</label>
+        <input class="form-control" type="text" name="negozio" value="{{ record.negozio if record and record.negozio else '' }}"></div>
+      <div class="form-group"><label class="form-label">Dove si trova</label>
+        <input class="form-control" type="text" name="luogo" placeholder="es. lavanderia" value="{{ record.luogo if record and record.luogo else '' }}"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Garanzia base (mesi)</label>
+        <input class="form-control" type="number" min="0" name="garanzia_mesi"
+               value="{{ record.garanzia_mesi if record and record.garanzia_mesi is not none else garanzia_default }}">
+        <div class="text-muted" style="font-size:.78rem">{{ garanzia_default }} = garanzia legale. Le estensioni si aggiungono dalla scheda.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gruppo scadenze collegato</label>
+        <select class="form-control" name="gruppo_id">
+          <option value="">— Nessuno (gruppo "Beni e acquisti") —</option>
+          {% for g in gruppi %}
+          <option value="{{ g.id }}" {% if record and record.gruppo_id == g.id %}selected{% endif %}>{{ g.icona }} {{ g.nome }}</option>
+          {% endfor %}
+        </select>
+        <div class="text-muted" style="font-size:.78rem">Per casa, auto e moto: le scadenze di garanzia e manutenzione compaiono insieme a bollo e assicurazione.</div>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">Note</label>
+      <textarea class="form-control" name="note" rows="3">{{ record.note if record and record.note else '' }}</textarea></div>
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+  </form>
+</div>
+{% endblock %}

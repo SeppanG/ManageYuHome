@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Scadenze — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">🗓️ Scadenze</div>
+  <a href="{{ url_for('home.index') }}" class="btn btn-sm btn-secondary">← Home</a>
+</div>
+
+<div class="card" style="margin-bottom:1rem">
+  <div class="text-muted" style="font-size:.85rem">
+    Vista trasversale: stesse scadenze già presenti in Contabilità · Pagamenti e nei
+    Documenti, viste tutte insieme per data invece che sparse tra le sezioni. Non è un
+    archivio a parte — modificare una riga da qui aggiorna lo stesso dato ovunque compaia.
+  </div>
+</div>
+
+<!-- FILTRO PER ORIGINE -->
+<div class="d-flex" style="gap:.4rem;flex-wrap:wrap;margin-bottom:.75rem">
+  <a href="{{ url_for('aree.scadenze') }}"
+     class="btn btn-sm {% if not vista %}btn-primary{% else %}btn-secondary{% endif %}">Tutte ({{ conteggi.values() | sum }})</a>
+  {% for tag, info in tag_info.items() %}
+  <a href="{{ url_for('aree.scadenze', vista=tag) }}"
+     class="btn btn-sm {% if vista == tag %}btn-primary{% else %}btn-secondary{% endif %}">{{ info.icona }} {{ info.label }} ({{ conteggi[tag] }})</a>
+  {% endfor %}
+</div>
+
+{% if righe %}
+<div class="card">
+  {% for r in righe %}
+  {% set s = r.scadenza %}
+  <div class="scadenza-row {% if s.stato == 'scaduta' %}scaduta{% elif s.stato in ('oggi','urgente') %}urgente{% elif s.stato == 'vicina' %}vicina{% else %}lontana{% endif %}">
+    <div class="scadenza-icon">{{ tag_info[r.tag].icona }}</div>
+    <div class="scadenza-info">
+      <div class="fw-bold">
+        {{ s.gruppo.nome }} — {{ s.tipo }}
+        <span class="text-muted" style="font-size:.72rem;font-weight:400">{{ tag_info[r.tag].label }}</span>
+      </div>
+      <div class="text-muted" style="font-size:.8rem">
+        {{ s.data | data_it }}
+        {% if s.importo %} · {{ s.importo | euro }}{% endif %}
+        {% if r.doc %} · {{ r.doc.titolare }}{% endif %}
+      </div>
+    </div>
+    <div>
+      {% if s.stato == 'scaduta' %}
+        <span class="badge badge-danger">Scaduta</span>
+      {% elif s.stato in ('oggi','urgente') %}
+        <span class="badge badge-danger">{{ s.giorni_mancanti }} gg</span>
+      {% elif s.stato == 'vicina' %}
+        <span class="badge badge-warning">{{ s.giorni_mancanti }} gg</span>
+      {% else %}
+        <span class="badge badge-success">{{ s.giorni_mancanti }} gg</span>
+      {% endif %}
+    </div>
+    <div class="scadenza-azioni">
+      {% if r.doc %}
+      <a href="{{ url_for('documenti.modifica', id=r.doc.id) }}" class="btn btn-sm btn-secondary">📄 Documento</a>
+      {% elif modulo_attivo('scadenze') %}
+      <a href="{{ url_for('scadenze.modifica', id=s.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">🎉</div>
+  Nessuna scadenza attiva{% if vista %} in "{{ tag_info[vista].label }}"{% endif %}.
+</div>
+{% endif %}
+
+{% endblock %}

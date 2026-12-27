@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block title %}Home — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">🏡 Ciao, {{ utente.nome }}!</div>
+</div>
+
+<!-- 1) INDICATORI: Scadute · In scadenza · Messaggi bacheca -->
+{% if modulo_attivo('scadenze') or modulo_attivo('bacheca') %}
+<div class="dashboard-grid">
+  {% if modulo_attivo('scadenze') %}
+  <a href="{{ url_for('scadenze.index') }}" class="stat-card {% if scadute %}danger{% endif %}" style="text-decoration:none">
+    <div class="stat-icon">⛔</div>
+    <div>
+      <div class="stat-valore">{{ scadute | length }}</div>
+      <div class="stat-label">Scadute</div>
+    </div>
+  </a>
+  <a href="{{ url_for('scadenze.index') }}" class="stat-card {% if in_scadenza %}warning{% endif %}" style="text-decoration:none">
+    <div class="stat-icon">⏰</div>
+    <div>
+      <div class="stat-valore">{{ in_scadenza | length }}</div>
+      <div class="stat-label">In scadenza (30gg)</div>
+    </div>
+  </a>
+  {% endif %}
+  {% if modulo_attivo('bacheca') %}
+  <a href="{{ url_for('bacheca.index') }}" class="stat-card" style="text-decoration:none">
+    <div class="stat-icon">📌</div>
+    <div>
+      <div class="stat-valore">{{ n_messaggi }}</div>
+      <div class="stat-label">Messaggi bacheca</div>
+    </div>
+  </a>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- 2) TABELLA Scadute -->
+{% if scadute %}
+<div class="card" style="border:2px solid var(--rosso)">
+  <div class="card-header">
+    <div class="card-title" style="color:var(--rosso)">⛔ Scadute — da gestire</div>
+  </div>
+  {% for s in scadute %}
+  <div class="scadenza-row scaduta">
+    <div class="scadenza-icon">{{ s.gruppo.icona }}</div>
+    <div class="scadenza-info">
+      <div class="fw-bold">{{ s.gruppo.nome }} — {{ s.tipo }}</div>
+      <div class="text-muted" style="font-size:.8rem">
+        Scaduta il {{ s.data | data_it }} ({{ -s.giorni_mancanti }} giorni fa)
+        {% if s.importo %} · {{ s.importo | euro }}{% endif %}
+      </div>
+    </div>
+    {% if s.documento_id %}
+    <a href="{% if utente_corrente.ruolo == 'admin' %}{{ url_for('documenti.modifica', id=s.documento_id) }}{% else %}{{ url_for('documenti.index') }}{% endif %}"
+       class="btn btn-sm btn-secondary">📄 Vai al documento</a>
+    {% else %}
+    <button type="button" class="btn btn-sm btn-success"
+            onclick='apriModaleEseguiScadenza({{ s.id }}, {{ s.tipo|tojson }}, {{ s.gruppo.nome|tojson }}, {{ s.importo|tojson }}, {{ s.note|tojson }}, {{ 1 if s.ricorrente else 0 }})'>✓ Fatto</button>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- 3) TABELLA In scadenza -->
+{% if in_scadenza %}
+<div class="card">
+  <div class="card-header"><div class="card-title">⏰ Prossime scadenze</div></div>
+  {% for s in in_scadenza %}
+  <div class="scadenza-row {{ s.stato }}">
+    <div class="scadenza-icon">{{ s.gruppo.icona }}</div>
+    <div class="scadenza-info">
+      <div class="fw-bold">{{ s.gruppo.nome }} — {{ s.tipo }}</div>
+      <div class="text-muted" style="font-size:.8rem">
+        {{ s.data | data_it }}
+        {% if s.importo %} · {{ s.importo | euro }}{% endif %}
+      </div>
+    </div>
+    <div>
+      {% if s.giorni_mancanti == 0 %}
+        <span class="badge badge-danger">Oggi</span>
+      {% elif s.giorni_mancanti <= 7 %}
+        <span class="badge badge-danger">{{ s.giorni_mancanti }} gg</span>
+      {% else %}
+        <span class="badge badge-warning">{{ s.giorni_mancanti }} gg</span>
+      {% endif %}
+    </div>
+    {% if s.documento_id %}
+    <a href="{% if utente_corrente.ruolo == 'admin' %}{{ url_for('documenti.modifica', id=s.documento_id) }}{% else %}{{ url_for('documenti.index') }}{% endif %}"
+       class="btn btn-sm btn-secondary">📄</a>
+    {% else %}
+    <button type="button" class="btn btn-sm btn-success"
+            onclick='apriModaleEseguiScadenza({{ s.id }}, {{ s.tipo|tojson }}, {{ s.gruppo.nome|tojson }}, {{ s.importo|tojson }}, {{ s.note|tojson }}, {{ 1 if s.ricorrente else 0 }})'>✓</button>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- 4) LISTA Messaggi bacheca -->
+{% if modulo_attivo('bacheca') %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📌 Bacheca</div>
+    <div class="d-flex">
+      <a href="{{ url_for('bacheca.nuovo') }}" class="btn btn-sm btn-primary">+ Nuovo</a>
+      <a href="{{ url_for('bacheca.index') }}" class="btn btn-sm btn-secondary">Tutti →</a>
+    </div>
+  </div>
+  {% if messaggi %}
+    {% for m in messaggi %}
+      <div class="messaggio-card {{ m.priorita }}" style="margin-bottom:.5rem">
+        <div class="messaggio-header">
+          <div class="messaggio-testo">{{ m.testo }}</div>
+          {% if m.priorita == 'urgente' %}<span class="badge badge-danger">🚨</span>
+          {% elif m.priorita == 'importante' %}<span class="badge badge-warning">❗</span>{% endif %}
+        </div>
+        <div class="messaggio-scadenza {{ m.stato_scadenza or 'ok' }}">
+            📅 {{ m.scade_il | data_it }}{% if m.giorno_settimana %} · {{ m.giorno_settimana }}{% endif %}{% if m.ora %} · 🕐 {{ m.ora }}{% endif %}{% if m.luogo %} · 📍 {{ m.luogo }}{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="vuoto" style="padding:1.5rem">Nessun messaggio in bacheca.</div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- 5) INDICATORI Bollette anno corrente (con ultima reale anche se conteggio è 0) -->
+{% if modulo_attivo('bollette') %}
+<div class="dashboard-grid">
+  <a href="{{ url_for('bollette.luce') }}" class="stat-card" style="text-decoration:none;border-left-color:#f4a261">
+    <div class="stat-icon">💡</div>
+    <div>
+      <div class="stat-valore">{{ luce_count }}</div>
+      <div class="stat-label">Bollette luce {{ anno_corrente }}</div>
+      {% if last_luce %}<div class="text-muted" style="font-size:.75rem">ultima {{ last_luce.data_fine | data_it }}</div>{% endif %}
+    </div>
+  </a>
+  <a href="{{ url_for('bollette.gas') }}" class="stat-card" style="text-decoration:none;border-left-color:#e76f51">
+    <div class="stat-icon">🔥</div>
+    <div>
+      <div class="stat-valore">{{ gas_count }}</div>
+      <div class="stat-label">Bollette gas {{ anno_corrente }}</div>
+      {% if last_gas %}<div class="text-muted" style="font-size:.75rem">ultima {{ last_gas.data_fine | data_it }}</div>{% endif %}
+    </div>
+  </a>
+  <a href="{{ url_for('bollette.acqua') }}" class="stat-card" style="text-decoration:none;border-left-color:#457b9d">
+    <div class="stat-icon">💧</div>
+    <div>
+      <div class="stat-valore">{{ acqua_count }}</div>
+      <div class="stat-label">Bollette acqua {{ anno_corrente }}</div>
+      {% if last_acqua %}<div class="text-muted" style="font-size:.75rem">ultima {{ last_acqua.data_fine | data_it }}</div>{% endif %}
+    </div>
+  </a>
+</div>
+
+<!-- 6) TABELLA Spese utenze (riepilogo annuale storico) -->
+{% if riepilogo %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📊 Spese utenze</div>
+    <a href="{{ url_for('bollette.index') }}" class="btn btn-sm btn-secondary">Dettaglio →</a>
+  </div>
+  {% for r in riepilogo | reverse | list %}{% if loop.index <= 3 %}
+  <div style="display:flex;align-items:center;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--bordo)">
+    <div style="font-weight:700;min-width:40px">{{ r.anno }}</div>
+    <div style="flex:1;display:flex;gap:.5rem;flex-wrap:wrap">
+      <span class="badge badge-warning">💡 {{ r.luce | euro }}</span>
+      <span class="badge badge-danger">🔥 {{ r.gas | euro }}</span>
+      <span class="badge badge-info">💧 {{ r.acqua | euro }}</span>
+    </div>
+    <div class="fw-bold">{{ r.totale | euro }}</div>
+  </div>
+  {% endif %}{% endfor %}
+</div>
+{% endif %}
+{% endif %}
+
+{% if modulo_attivo('scadenze') %}{% include '_esegui_modale.html' %}{% endif %}
+
+{% if not menu_principale %}
+<div class="vuoto">
+  <div class="vuoto-icon">🧩</div>
+  Nessun modulo attivo.
+  {% if utente_corrente.ruolo == 'admin' %}<a href="{{ url_for('impostazioni.index', _anchor='moduli') }}">Scegli i moduli da usare</a>{% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

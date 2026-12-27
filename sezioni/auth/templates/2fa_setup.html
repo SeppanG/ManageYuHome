@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}Verifica in due passaggi — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">🔐 {% if modalita == 'attiva' %}Attiva la verifica in due passaggi{% else %}Aggiungi un dispositivo{% endif %}</div>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">1 · Crea il token sul tuo dispositivo</div></div>
+
+  <p class="text-muted" style="font-size:.9rem;margin-top:0">
+    Il token è un codice a 6 cifre che cambia ogni 30 secondi. Puoi crearlo su <strong>più dispositivi insieme</strong>
+    (es. telefono + PC) usando lo stesso QR code o la stessa chiave: funzionano tutti.
+  </p>
+
+  <!-- TELEFONO -->
+  <div style="border:1px solid var(--bordo);border-radius:10px;padding:1rem;margin-bottom:1rem">
+    <div class="fw-bold" style="margin-bottom:.5rem">📱 Smartphone — Google Authenticator</div>
+    <ol style="margin:0 0 .75rem 1.1rem;padding:0;font-size:.9rem;line-height:1.5">
+      <li>Installa <strong>Google Authenticator</strong> (App Store / Google Play), o un'app equivalente.</li>
+      <li>Tocca <strong>+</strong> → <strong>Scansiona un codice QR</strong>.</li>
+      <li>Inquadra il QR qui sotto.</li>
+    </ol>
+    <div id="qr" style="max-width:240px;margin:0 auto;background:#fff;padding:6px;border-radius:8px"
+         aria-label="QR code per l'app di autenticazione"></div>
+    <noscript><div class="text-muted" style="font-size:.85rem">Abilita JavaScript per vedere il QR code, oppure usa la chiave qui sotto.</div></noscript>
+  </div>
+
+  <!-- PC -->
+  <div style="border:1px solid var(--bordo);border-radius:10px;padding:1rem">
+    <div class="fw-bold" style="margin-bottom:.5rem">💻 PC / Mac — senza telefono</div>
+    <p style="font-size:.9rem;margin:0 0 .6rem;line-height:1.5">
+      Sul computer non si scansiona il QR: usa la <strong>chiave</strong> qui sotto in un'app che genera i codici,
+      per esempio <strong>Bitwarden</strong>, <strong>1Password</strong>, <strong>KeePassXC</strong>, <strong>Authy</strong>,
+      <strong>WinAuth</strong> o l'estensione <em>Authenticator</em> del browser: scegli
+      «Aggiungi codice a due fattori» e incolla la chiave (tipo: basato sul tempo, 6 cifre, SHA-1, 30 secondi).
+    </p>
+    <div style="display:flex;gap:.5rem;align-items:stretch;flex-wrap:wrap">
+      <input class="form-control" id="chiave" readonly value="{{ segreto_fmt }}"
+             style="flex:1;min-width:200px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1rem;letter-spacing:.05em"
+             onfocus="this.select()">
+      <button type="button" class="btn btn-secondary" id="btn-copia">📋 Copia</button>
+    </div>
+    <div style="margin-top:.6rem;font-size:.85rem">
+      <a href="{{ uri }}" id="link-otpauth">Apri direttamente nell'app installata su questo dispositivo →</a>
+    </div>
+  </div>
+
+  <div class="text-muted" style="font-size:.8rem;margin-top:.8rem">
+    ⚠️ Chi conosce questa chiave può generare i tuoi codici: non condividerla e non fotografarla.
+    Nell'app puoi rinominare l'account come preferisci.
+  </div>
+</div>
+
+{% if modalita == 'attiva' %}
+<div class="card">
+  <div class="card-header"><div class="card-title">2 · Conferma con un codice</div></div>
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="azione" value="attiva">
+    <div class="form-group">
+      <label class="form-label" for="codice">Codice a 6 cifre che vedi nell'app adesso</label>
+      <input class="form-control" type="text" id="codice" name="codice" inputmode="numeric"
+             autocomplete="one-time-code" maxlength="7" placeholder="123 456" required
+             style="font-size:1.4rem;letter-spacing:.2em;text-align:center">
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+        Dopo aver aggiunto l'account nell'app (voce <strong>«{{ emittente }}»</strong>), scrivi qui i <strong>6 numeri</strong> che
+        mostra in questo momento. Serve a verificare che l'abbinamento sia riuscito.
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">✅ Attiva verifica in due passaggi</button>
+  </form>
+  <form method="post" style="margin-top:.6rem">
+    <input type="hidden" name="azione" value="rigenera">
+    <button type="submit" class="btn btn-sm btn-secondary"
+            onclick="return confirm('Genero una nuova chiave? Quella attuale non funzionerà più.')">
+      🔄 Genera una chiave nuova
+    </button>
+  </form>
+</div>
+{% else %}
+<div style="text-align:center;margin-top:.5rem">
+  <a href="{{ url_for('auth.profilo') }}" class="btn btn-primary">✔ Ho finito</a>
+</div>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/qrcode-generator.js') }}"></script>
+<script>
+(function () {
+  var uri = {{ uri|tojson }};
+  var box = document.getElementById('qr');
+  try {
+    var qr = qrcode(0, 'M');
+    qr.addData(uri);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    var svg = box.querySelector('svg');
+    if (svg) { svg.style.width = '100%'; svg.style.height = 'auto'; svg.style.display = 'block'; }
+  } catch (e) {
+    box.innerHTML = '<div class="text-muted" style="font-size:.85rem;color:#333">QR non disponibile: usa la chiave qui sotto.</div>';
+  }
+  document.getElementById('btn-copia').addEventListener('click', function () {
+    var chiave = {{ segreto|tojson }};
+    var btn = this;
+    function ok() { btn.textContent = '✅ Copiata'; setTimeout(function () { btn.textContent = '📋 Copia'; }, 2000); }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(chiave).then(ok);
+    } else {
+      var i = document.getElementById('chiave'); i.select(); document.execCommand('copy'); ok();
+    }
+  });
+})();
+</script>
+{% endblock %}

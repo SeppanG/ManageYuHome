@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Abbonamenti in scadenza — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">⏰ Abbonamenti in scadenza</div>
+  <div class="d-flex">
+    <a href="{{ url_for('abbonamenti.index') }}" class="btn btn-primary">⏰ In scadenza{% if rinnovi %} ({{ rinnovi | length }}){% endif %}</a>
+    <a href="{{ url_for('abbonamenti.attivi') }}" class="btn btn-outline">📋 Attivi</a>
+    {% if utente.ruolo == 'admin' %}
+    <a href="{{ url_for('abbonamenti.amministra') }}" class="btn btn-secondary">🔧 Amministra</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- INTERVALLO -->
+<div class="filtri-bar">
+  <form method="get" style="display:contents">
+    <select name="giorni" onchange="this.form.submit()"
+            style="flex:1;min-width:160px;padding:.45rem .7rem;font-size:.9rem;border:1.5px solid var(--bordo);border-radius:8px;background:var(--sfondo);min-height:40px">
+      <option value="15" {% if giorni==15 %}selected{% endif %}>Entro 15 giorni</option>
+      <option value="30" {% if giorni==30 %}selected{% endif %}>Entro 30 giorni</option>
+      <option value="60" {% if giorni==60 %}selected{% endif %}>Entro 60 giorni</option>
+      <option value="90" {% if giorni==90 %}selected{% endif %}>Entro 90 giorni</option>
+    </select>
+  </form>
+</div>
+
+{% if rinnovi %}
+<div class="card">
+  {% for r in rinnovi %}
+  <div style="display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--bordo)">
+    <span style="font-size:1.4rem">{{ categorie.get(r.abbonamento.categoria, '📦') }}</span>
+    <div style="flex:1;min-width:0">
+      <div class="fw-bold">{{ r.abbonamento.nome }}</div>
+      <div class="text-muted" style="font-size:.8rem">
+        {{ r.abbonamento.periodo | capitalize }} · rinnovo il {{ r.abbonamento.giorno_rinnovo }}
+      </div>
+    </div>
+    <div>
+      {% if r.giorni == 0 %}
+        <span class="badge badge-danger">Oggi</span>
+      {% elif r.giorni <= 3 %}
+        <span class="badge badge-danger">{{ r.giorni }} gg</span>
+      {% else %}
+        <span class="badge badge-warning">{{ r.giorni }} gg</span>
+      {% endif %}
+    </div>
+    <div class="fw-bold">{{ r.abbonamento.importo | euro }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessun abbonamento in scadenza nei prossimi {{ giorni }} giorni.
+</div>
+{% endif %}
+
+{% endblock %}

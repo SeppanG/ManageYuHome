@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}{{ b.nome }} — Beni — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+{% set admin = utente.ruolo == 'admin' %}
+<div class="page-header">
+  <div class="page-title">{{ b.tipo_info.icona }} {{ b.nome }}</div>
+  <div class="d-flex">
+    <a href="{{ url_for('beni.index') }}" class="btn btn-secondary">← Beni</a>
+    <a href="{{ url_for('beni.dossier', id=b.id) }}" class="btn btn-secondary">🖨️ Dossier PDF</a>
+    {% if admin %}<a href="{{ url_for('beni.modifica', id=b.id) }}" class="btn btn-secondary">✏️ Modifica</a>{% endif %}
+  </div>
+</div>
+
+<!-- DATI -->
+<div class="card">
+  <div class="card-header"><div class="card-title">Scheda</div>
+    {% if b.stato != 'attivo' %}<span class="badge badge-normal">{{ b.stato_label }}{% if b.data_dismissione %} il {{ b.data_dismissione | data_it }}{% endif %}</span>{% endif %}</div>
+  <div style="font-size:.9rem;line-height:1.7">
+    <div>{{ b.tipo_info.label }}{% if b.marca or b.modello %} · {{ b.marca or '' }} {{ b.modello or '' }}{% endif %}</div>
+    {% if b.matricola %}<div>🔢 {{ b.matricola }}</div>{% endif %}
+    <div>🛒 {% if b.data_acquisto %}{{ b.data_acquisto | data_it }}{% else %}data non indicata{% endif %}{% if b.negozio %} · {{ b.negozio }}{% endif %}{% if b.prezzo is not none %} · {{ b.prezzo | euro }}{% endif %}</div>
+    {% if b.luogo %}<div>📍 {{ b.luogo }}</div>{% endif %}
+    {% if gruppo %}<div>📁 Gruppo scadenze: {{ gruppo.icona }} {{ gruppo.nome }}</div>{% endif %}
+    {% if b.note %}<div class="text-muted">📝 {{ b.note }}</div>{% endif %}
+  </div>
+  <div class="text-muted" style="font-size:.85rem;margin-top:.5rem">
+    Costo complessivo <strong>{{ costi.totale | euro }}</strong>
+    (acquisto {{ costi.acquisto | euro }} · garanzie {{ costi.estensioni | euro }} · interventi {{ costi.interventi | euro }})
+  </div>
+</div>
+
+<!-- GARANZIA -->
+<div class="card">
+  <div class="card-header"><div class="card-title">🛡️ Garanzia</div>
+    {% if garanzia.stato == 'attiva' %}<span class="badge badge-success">Valida fino al {{ garanzia.fine | data_it }}</span>
+    {% elif garanzia.stato == 'in_scadenza' %}<span class="badge badge-warning">Scade tra {{ garanzia.giorni }} gg</span>
+    {% elif garanzia.stato == 'scaduta' %}<span class="badge badge-normal">Scaduta il {{ garanzia.fine | data_it }}</span>
+    {% else %}<span class="badge badge-normal">Senza data di acquisto</span>{% endif %}</div>
+  <div style="font-size:.88rem">
+    Garanzia base: {{ b.garanzia_mesi or 0 }} mesi{% if b.garanzia_base_fine %}, fino al {{ b.garanzia_base_fine | data_it }}{% endif %}
+  </div>
+  {% for g in garanzie %}
+  <div class="scadenza-row">
+    <div class="scadenza-info">
+      <div>Estensione fino al <strong>{{ g.data_fine | data_it }}</strong>{% if g.fornitore %} · {{ g.fornitore }}{% endif %}{% if g.costo is not none %} · {{ g.costo | euro }}{% endif %}</div>
+      {% if g.note %}<div class="text-muted" style="font-size:.8rem">{{ g.note }}</div>{% endif %}
+    </div>
+    {% if admin %}
+    <form method="post" action="{{ url_for('beni.garanzia_elimina', gid=g.id) }}" onsubmit="return confirm('Eliminare questa estensione?')">
+      <button class="btn btn-sm btn-danger">🗑</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if admin %}
+  <details style="margin-top:.6rem"><summary class="btn btn-sm btn-secondary">+ Estensione di garanzia</summary>
+    <form method="post" action="{{ url_for('beni.garanzia_nuova', id=b.id) }}" style="margin-top:.6rem">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Valida fino al *</label><input class="form-control" type="date" name="data_fine" required></div>
+        <div class="form-group"><label class="form-label">Fornitore</label><input class="form-control" type="text" name="fornitore"></div>
+        <div class="form-group"><label class="form-label">Costo (€)</label><input class="form-control" type="text" inputmode="decimal" name="costo"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Note</label><input class="form-control" type="text" name="note"></div>
+      <button class="btn btn-primary">Aggiungi</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+<!-- DOCUMENTI (solo con il modulo Documenti acceso) -->
+{% if modulo_attivo('documenti') %}
+<div class="card">
+  <div class="card-header"><div class="card-title">📎 Documenti</div></div>
+  {% for d in documenti %}
+  <div class="scadenza-row">
+    <div class="scadenza-icon">{{ d.icona }}</div>
+    <div class="scadenza-info">
+      <div class="fw-bold">{{ d.tipo }}{% if d.data_rilascio %} · {{ d.data_rilascio | data_it }}{% endif %}</div>
+      <div class="d-flex" style="gap:.4rem;margin-top:.3rem">
+        <a href="{{ url_for('documenti.a4_vedi', id=d.id) }}" target="_blank" class="btn btn-sm btn-secondary">📄 Apri ({{ d.n_pagine or '?' }} pag.)</a>
+        <a href="{{ url_for('documenti.a4_scarica', id=d.id) }}" class="btn btn-sm btn-secondary">⬇️ Copia con dicitura</a>
+        {% if admin %}<a href="{{ url_for('documenti.modifica_a4', id=d.id) }}" class="btn btn-sm btn-secondary">✏️</a>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="text-muted" style="font-size:.85rem">Nessun documento: allega fattura/scontrino, manuale e certificato di garanzia.</div>
+  {% endfor %}
+  {% if admin %}
+  <div class="d-flex" style="gap:.4rem;flex-wrap:wrap;margin-top:.6rem">
+    <a class="btn btn-sm btn-primary" href="{{ url_for('documenti.nuovo_a4', modo='foto', bene_id=b.id) }}">📷 Foto / scontrino</a>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('documenti.nuovo_a4', modo='multi', bene_id=b.id) }}">🗂️ Più foto → PDF</a>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('documenti.nuovo_a4', modo='pdf', bene_id=b.id) }}">📄 PDF</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- INTERVENTI -->
+<div class="card">
+  <div class="card-header"><div class="card-title">🔧 Manutenzioni e riparazioni</div></div>
+  {% for i in interventi %}
+  <div class="scadenza-row">
+    <div class="scadenza-info">
+      <div class="fw-bold">{{ i.data | data_it }} · {{ i.tipo }}{% if i.ditta %} · {{ i.ditta }}{% endif %}</div>
+      <div class="text-muted" style="font-size:.82rem">
+        {% if i.descrizione %}{{ i.descrizione }} · {% endif %}
+        {% if i.in_garanzia %}in garanzia{% elif i.costo is not none %}{{ i.costo | euro }}{% endif %}
+        {% if i.prossimo %} · prossimo il {{ i.prossimo | data_it }}{% endif %}
+      </div>
+    </div>
+    {% if admin %}
+    <form method="post" action="{{ url_for('beni.intervento_elimina', iid=i.id) }}" onsubmit="return confirm('Eliminare questo intervento?')">
+      <button class="btn btn-sm btn-danger">🗑</button></form>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="text-muted" style="font-size:.85rem">Nessun intervento registrato.</div>
+  {% endfor %}
+  {% if admin %}
+  <details style="margin-top:.6rem"><summary class="btn btn-sm btn-secondary">+ Registra intervento</summary>
+    <form method="post" action="{{ url_for('beni.intervento_nuovo', id=b.id) }}" style="margin-top:.6rem">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Data *</label><input class="form-control" type="date" name="data" required></div>
+        <div class="form-group"><label class="form-label">Tipo</label>
+          <select class="form-control" name="tipo">{% for t in tipi_intervento %}<option>{{ t }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="form-group"><label class="form-label">Descrizione</label><input class="form-control" type="text" name="descrizione"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Ditta / tecnico</label><input class="form-control" type="text" name="ditta"></div>
+        <div class="form-group"><label class="form-label">Costo (€)</label><input class="form-control" type="text" inputmode="decimal" name="costo"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Prossimo intervento (promemoria)</label><input class="form-control" type="date" name="prossimo"></div>
+        <div class="form-group"><label class="d-flex" style="gap:.4rem;align-items:center;margin-top:1.6rem"><input type="checkbox" name="in_garanzia" value="1"> Coperto da garanzia (non conta nei costi)</label></div>
+      </div>
+      <button class="btn btn-primary">Registra</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+{% if admin %}
+<div class="card">
+  <div class="card-header"><div class="card-title">Stato del bene</div></div>
+  <form method="post" action="{{ url_for('beni.cambia_stato', id=b.id) }}" class="d-flex" style="gap:.5rem;flex-wrap:wrap;align-items:center">
+    <select class="form-control" name="stato" style="max-width:220px">
+      {% for k, l in stati.items() %}<option value="{{ k }}" {% if b.stato == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+    <input class="form-control" type="date" name="data_dismissione" style="max-width:170px" title="Data (se venduto/smaltito)">
+    <button class="btn btn-secondary">Aggiorna</button>
+  </form>
+  <form method="post" action="{{ url_for('beni.elimina', id=b.id) }}" style="margin-top:.6rem"
+        onsubmit="return confirm('Eliminare il bene con garanzie e interventi? I documenti restano in Materiale e varie.')">
+    <button class="btn btn-sm btn-danger">🗑 Elimina bene</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

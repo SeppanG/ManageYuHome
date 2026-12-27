@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Gruppi Pagamenti — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">📁 Gruppi pagamenti</div>
+  <div class="d-flex">
+    <a href="{{ url_for('scadenze.index') }}" class="btn btn-secondary">← Pagamenti</a>
+    <a href="{{ url_for('scadenze.nuovo_gruppo') }}" class="btn btn-primary">+ Nuovo gruppo</a>
+  </div>
+</div>
+
+{% for g in gruppi %}
+<div class="card" style="display:flex;align-items:center;gap:1rem;padding:.9rem 1rem;{% if not g.attivo %}opacity:.6{% endif %}">
+  <div style="font-size:2rem">{{ g.icona }}</div>
+  <div style="flex:1;min-width:0">
+    <div class="fw-bold {% if not g.attivo %}text-muted{% endif %}">{{ g.nome }}</div>
+    <div class="text-muted" style="font-size:.8rem">
+      {{ g.categoria | capitalize }} · {{ g.scadenze | length }} scadenze
+      {% if not g.attivo %} · disattivato{% endif %}
+    </div>
+  </div>
+  {% if utente_corrente.ruolo == 'admin' %}
+  <div class="d-flex">
+    <a href="{{ url_for('scadenze.modifica_gruppo', id=g.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+    <a href="{{ url_for('scadenze.toggle_gruppo', id=g.id) }}"
+       class="btn btn-sm {% if g.attivo %}btn-warning{% else %}btn-success{% endif %}">
+      {% if g.attivo %}⏸{% else %}▶️{% endif %}
+    </a>
+    <form method="post" action="{{ url_for('scadenze.elimina_gruppo', id=g.id) }}"
+          style="display:inline" onsubmit="return confirm('Eliminare il gruppo {{ g.nome }} e tutte le sue scadenze?')">
+      <button type="submit" class="btn btn-sm btn-danger">🗑</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessun gruppo creato.<br>
+  <a href="{{ url_for('scadenze.nuovo_gruppo') }}" class="btn btn-primary mt-2">Crea il primo gruppo</a>
+</div>
+{% endfor %}
+{% endblock %}

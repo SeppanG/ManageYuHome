@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}
+  {% if categoria_filtro %}{{ categorie[categoria_filtro].label }} — {% endif %}Documenti — {{ nome_casa }}
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    {% if categoria_filtro %}{{ categorie[categoria_filtro].icona }} {{ categorie[categoria_filtro].label }}
+    {% else %}📄 Documenti{% endif %}
+  </div>
+  <div class="d-flex">
+    <a href="{{ url_for('documenti.stampa') }}" class="btn btn-secondary">🖨️ Stampa / Invia</a>
+    {% if utente.ruolo == 'admin' %}
+    <a href="{{ url_for('documenti.log') }}" class="btn btn-secondary">🧾 Log invii</a>
+    <a href="{{ url_for('documenti.importa', categoria=categoria_filtro) }}" class="btn btn-primary">+ Importa</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- FILTRO CATEGORIA (gruppo "Documenti" dell'hub Aree) -->
+<div class="d-flex" style="gap:.4rem;flex-wrap:wrap;margin-bottom:.75rem">
+  <a href="{{ url_for('documenti.index') }}"
+     class="btn btn-sm {% if not categoria_filtro %}btn-primary{% else %}btn-secondary{% endif %}">Tutti</a>
+  {% for chiave, info in categorie.items() %}
+  <a href="{{ url_for('documenti.index', categoria=chiave) }}"
+     class="btn btn-sm {% if categoria_filtro == chiave %}btn-primary{% else %}btn-secondary{% endif %}">{{ info.icona }} {{ info.label }}</a>
+  {% endfor %}
+</div>
+
+<!-- TOTALI -->
+<div class="dashboard-grid">
+  <div class="stat-card">
+    <div class="stat-icon">📄</div>
+    <div>
+      <div class="stat-valore">{{ righe | length }}</div>
+      <div class="stat-label">Documenti archiviati</div>
+    </div>
+  </div>
+  <div class="stat-card {% if n_attenzione %}danger{% endif %}">
+    <div class="stat-icon">⏰</div>
+    <div>
+      <div class="stat-valore">{{ n_attenzione }}</div>
+      <div class="stat-label">Da rinnovare a breve</div>
+    </div>
+  </div>
+</div>
+
+{% if righe %}
+{% set titolari = righe | map(attribute='doc.titolare') | unique | list %}
+{% for titolare in titolari %}
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">👤 {{ titolare }}</div>
+  </div>
+
+  {% for r in righe if r.doc.titolare == titolare %}
+  {% set d = r.doc %}
+  <div class="scadenza-row {% if r.stato == 'scaduto' %}scaduta{% elif r.stato == 'urgente' %}urgente{% elif r.stato == 'vicina' %}vicina{% elif r.stato == 'valido' %}lontana{% endif %}">
+    <div class="scadenza-icon">{{ d.icona }}</div>
+    <div class="scadenza-info">
+      <div class="fw-bold">
+        {{ d.tipo }}{% if d.numero %} · {{ d.numero }}{% endif %}
+        {% if not categoria_filtro %}<span class="text-muted" style="font-size:.72rem;font-weight:400">{{ d.categoria_info.icona }} {{ d.categoria_info.label }}</span>{% endif %}
+        {% if d.is_a4 %}<span class="text-muted" style="font-size:.72rem;font-weight:400">· A4</span>{% endif %}
+      </div>
+      <div class="text-muted" style="font-size:.8rem">
+        {% if d.data_scadenza %}
+          Scade il {{ d.data_scadenza | data_it }}
+        {% else %}
+          Nessuna scadenza
+        {% endif %}
+        {% if d.note %} · 📝 {{ d.note }}{% endif %}
+      </div>
+      <div class="d-flex" style="gap:.4rem;margin-top:.35rem">
+        {% if d.is_a4 %}
+        <a href="{{ url_for('documenti.a4_vedi', id=d.id) }}" target="_blank" class="btn btn-sm btn-secondary">📄 Apri ({{ d.n_pagine or '?' }} pag. A4)</a>
+        <a href="{{ url_for('documenti.a4_scarica', id=d.id) }}" class="btn btn-sm btn-secondary">⬇️ Copia con dicitura</a>
+        {% else %}
+        <a href="{{ url_for('documenti.file', id=d.id, lato='fronte') }}" target="_blank" class="btn btn-sm btn-secondary">🖼️ Fronte</a>
+        {% endif %}
+        {% if d.file_retro and not d.is_a4 %}
+        <a href="{{ url_for('documenti.file', id=d.id, lato='retro') }}" target="_blank" class="btn btn-sm btn-secondary">🖼️ Retro</a>
+        {% endif %}
+      </div>
+    </div>
+    <div>
+      {% if r.stato == 'scaduto' %}
+        <span class="badge badge-danger">Scaduto</span>
+      {% elif r.stato == 'urgente' %}
+        <span class="badge badge-danger">{{ r.giorni }} gg</span>
+      {% elif r.stato == 'vicina' %}
+        <span class="badge badge-warning">{{ r.giorni }} gg</span>
+      {% elif r.stato == 'valido' %}
+        <span class="badge badge-success">Valido</span>
+      {% else %}
+        <span class="badge badge-normal">—</span>
+      {% endif %}
+    </div>
+    {% if utente.ruolo == 'admin' %}
+    <div class="scadenza-azioni">
+      <a href="{{ url_for('documenti.modifica_a4' if d.is_a4 else 'documenti.modifica', id=d.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+      <form method="post" action="{{ url_for('documenti.elimina', id=d.id) }}"
+            style="display:inline" onsubmit="return confirm('Eliminare definitivamente {{ d.tipo }} di {{ d.titolare }}?')">
+        <button type="submit" class="btn btn-sm btn-danger">🗑</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessun documento archiviato.<br>
+  {% if utente.ruolo == 'admin' %}
+  <a href="{{ url_for('documenti.importa') }}" class="btn btn-primary mt-2">Aggiungi il primo</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

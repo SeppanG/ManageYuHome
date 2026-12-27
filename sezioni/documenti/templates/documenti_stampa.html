@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}Stampa documenti — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">🖨️ Stampa / Invia documenti</div>
+  <a href="{{ url_for('documenti.index') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+{% if not documenti %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessun documento archiviato da stampare.
+</div>
+{% else %}
+
+<div class="text-muted" style="font-size:.85rem;margin-bottom:.75rem">
+  Seleziona i lati (fronte/retro) dei documenti da includere: verranno uniti in un unico PDF,
+  una pagina per ogni lato selezionato. I documenti A4 vengono accodati a pagina intera.
+  Su ogni pagina esportata o inviata compare, sul bordo destro, la dicitura di copia con il tuo nome e la data.
+</div>
+
+<form method="post" action="{{ url_for('documenti.stampa_genera') }}" id="form-stampa">
+
+  {% set titolari = documenti | map(attribute='titolare') | unique | list %}
+  {% for titolare in titolari %}
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">👤 {{ titolare }}</div>
+      <button type="button" class="btn btn-sm btn-secondary"
+              onclick="documentiStampa.selezionaGruppo('grp-{{ loop.index }}')">Seleziona tutto</button>
+    </div>
+    <div id="grp-{{ loop.index }}">
+      {% for d in documenti if d.titolare == titolare %}
+      <div class="scadenza-row">
+        <div class="scadenza-icon">{{ d.icona }}</div>
+        <div class="scadenza-info">
+          <div class="fw-bold">{{ d.tipo }}{% if d.numero %} · {{ d.numero }}{% endif %}</div>
+          <div class="d-flex" style="gap:1rem;margin-top:.3rem;font-size:.85rem">
+            {% if d.is_a4 %}
+            <label class="d-flex" style="gap:.35rem;align-items:center">
+              <input type="checkbox" name="voce" value="{{ d.id }}:a4"> PDF A4 ({{ d.n_pagine or '?' }} pag.)
+            </label>
+            {% else %}
+            <label class="d-flex" style="gap:.35rem;align-items:center">
+              <input type="checkbox" name="voce" value="{{ d.id }}:fronte"> Fronte
+            </label>
+            {% endif %}
+            {% if d.file_retro and not d.is_a4 %}
+            <label class="d-flex" style="gap:.35rem;align-items:center">
+              <input type="checkbox" name="voce" value="{{ d.id }}:retro"> Retro
+            </label>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="card">
+    <div class="form-group">
+      <label class="form-label">Indirizzo email destinatario (solo per l'invio)</label>
+      <input class="form-control" type="email" name="destinatario_email"
+             placeholder="es. nome@esempio.it">
+      <div class="text-muted" style="font-size:.78rem">
+        L'invio viene registrato in un log visibile agli amministratori.
+      </div>
+    </div>
+    <div class="d-flex" style="gap:.5rem">
+      <button type="submit" name="azione" value="scarica" class="btn btn-secondary" style="flex:1">⬇️ Scarica PDF</button>
+      <button type="submit" name="azione" value="email" class="btn btn-primary" style="flex:1"
+              onclick="return documentiStampa.confermaInvio(this)">✉️ Invia per email</button>
+    </div>
+  </div>
+</form>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+var documentiStampa = (function () {
+  function selezionaGruppo(idGruppo) {
+    var box = document.getElementById(idGruppo);
+    var checks = box.querySelectorAll('input[type=checkbox]');
+    var tutteSelezionate = Array.prototype.every.call(checks, function (c) { return c.checked; });
+    checks.forEach(function (c) { c.checked = !tutteSelezionate; });
+  }
+
+  function confermaInvio(btn) {
+    var form = btn.closest('form');
+    var almenoUna = form.querySelectorAll('input[name=voce]:checked').length > 0;
+    if (!almenoUna) {
+      alert('Seleziona almeno un documento da inviare.');
+      return false;
+    }
+    var dest = form.querySelector('input[name=destinatario_email]').value.trim();
+    if (!dest || dest.indexOf('@') === -1) {
+      alert('Inserisci un indirizzo email valido per l\'invio.');
+      return false;
+    }
+    return confirm('Inviare i documenti selezionati a ' + dest + '?');
+  }
+
+  return { selezionaGruppo: selezionaGruppo, confermaInvio: confermaInvio };
+})();
+</script>
+{% endblock %}

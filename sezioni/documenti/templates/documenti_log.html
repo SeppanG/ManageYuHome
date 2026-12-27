@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Log invii documenti — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">🧾 Log invii documenti</div>
+  <a href="{{ url_for('documenti.index') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="text-muted" style="font-size:.85rem;margin-bottom:.75rem">
+  Storico degli invii email del PDF documenti (visibile solo agli amministratori).
+</div>
+
+{% if righe %}
+<div class="card" style="padding:0">
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th><th>Utente</th><th>Documenti</th><th>Destinatario</th><th>Esito</th><th>Messaggio</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in righe %}
+        {% set ids = r.documenti_ids | fromjson %}
+        <tr>
+          <td>{{ r.creato_il }}</td>
+          <td>{{ r.utente_nome or '—' }}</td>
+          <td>{{ ids | length }} documento{{ 'i' if ids | length != 1 else '' }}</td>
+          <td>{{ r.destinatario }}</td>
+          <td>
+            {% if r.esito == 'inviata' %}
+              <span class="badge badge-success">✅ Inviata</span>
+            {% else %}
+              <span class="badge badge-danger">❌ Errore</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:.8rem">{{ r.messaggio }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessun invio registrato.
+</div>
+{% endif %}
+
+{% endblock %}

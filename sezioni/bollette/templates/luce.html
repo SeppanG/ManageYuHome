@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Luce — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">💡 Bollette Luce</div>
+  <div class="d-flex" style="gap:.5rem">
+    <a href="{{ url_for('bollette.index') }}" class="btn btn-secondary">← Indietro</a>
+    <a href="{{ url_for('bollette.luce_nuova') }}" class="btn btn-primary">+ Nuova</a>
+  </div>
+</div>
+
+{% if records %}
+<div class="card">
+  <div class="card-header"><div class="card-title">📈 Andamento</div></div>
+  <div class="chart-scroll-outer">
+    <div class="chart-axis" id="chartLuceAsseSx"></div>
+    <div class="chart-scroll"><div class="chart-wrap" id="chartWrapLuce"><canvas id="chartLuce"></canvas></div></div>
+    <div class="chart-axis" id="chartLuceAsseDx"></div>
+  </div>
+  <div class="chart-legenda" id="legendaLuce"></div>
+  <div class="text-muted" style="font-size:.75rem;text-align:center;margin-top:.1rem">↔ scorri per vedere tutto il periodo</div>
+</div>
+
+{% for r in records | reverse %}
+<div class="bolletta-card" style="border-left-color:#f4a261">
+  <div class="bolletta-tipo-icon">💡</div>
+  <div class="bolletta-info">
+    <div class="bolletta-tipo">{{ r.data_inizio | data_it }} → {{ r.data_fine | data_it }}</div>
+    <div class="bolletta-sub">{{ r.gg }} gg · {{ r.kwh }} kWh · {{ r.kwh_gg }} kWh/gg</div>
+    {% if r.euro_kwh %}<div class="bolletta-sub">€/kWh: {{ "%.4f"|format(r.euro_kwh) }}</div>{% endif %}
+    {% if r.note %}<div class="bolletta-sub">📝 {{ r.note }}</div>{% endif %}
+  </div>
+  <div>
+    <div class="bolletta-importo">{{ r.spesa_totale | euro }}</div>
+    {% if r.oneri_tasse %}<div class="text-muted" style="font-size:.75rem;text-align:right">oneri {{ r.oneri_tasse | euro }}</div>{% endif %}
+  </div>
+  <div class="bolletta-azioni">
+    <a href="{{ url_for('bollette.luce_modifica', id=r.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+    <form method="post" action="{{ url_for('bollette.luce_elimina', id=r.id) }}" style="display:inline" onsubmit="return confirm('Eliminare?')">
+      <button type="submit" class="btn btn-sm btn-danger">🗑</button>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{% else %}
+<div class="vuoto"><div class="vuoto-icon">📭</div>Nessuna bolletta luce.<br>
+  <a href="{{ url_for('bollette.luce_nuova') }}" class="btn btn-primary mt-2">Inserisci la prima</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}{% if records %}
+<script>
+(function () {
+  const labels = {{ labels | safe }};
+
+  const datasets = [
+    { label: 'kWh totali',  data: {{ kwh | safe }},     borderColor: '#f4a261', backgroundColor: 'rgba(244,162,97,.12)', borderWidth: 2.5, fill: true,  tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y'  },
+    { label: 'kWh/giorno',  data: {{ kwh_gg | safe }},  borderColor: '#e76f51', borderDash: [6,3], borderWidth: 2.5,        fill: false, tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y'  },
+    { label: 'Spesa (€)',   data: {{ spesa | safe }},    borderColor: '#2d6a4f', backgroundColor: 'rgba(45,106,79,.08)',  fill: true,  borderWidth: 2.5, tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y2' },
+    { label: '€/kWh',      data: {{ euro_kwh | safe }}, borderColor: '#457b9d', borderDash: [3,3], borderWidth: 2.5,        fill: false, tension: 0.25, pointRadius: 2, pointHoverRadius: 5, yAxisID: 'y2' }
+  ];
+
+  creaGraficoAndamento({
+    labels: labels,
+    datasets: datasets,
+    wrapId: 'chartWrapLuce',
+    canvasId: 'chartLuce',
+    axisLeftId: 'chartLuceAsseSx',
+    axisRightId: 'chartLuceAsseDx',
+    legendaId: 'legendaLuce',
+    yTitle: 'kWh',
+    y2Title: '€'
+  });
+})();
+</script>
+{% endif %}{% endblock %}
+

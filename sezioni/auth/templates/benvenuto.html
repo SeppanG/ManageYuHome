@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Benvenuto — ManageYuHome{% endblock %}
+{% block content %}
+<div style="width:100%;max-width:560px;margin:0 auto">
+  <div class="card">
+    <div style="text-align:center;margin-bottom:1rem">
+      <div class="login-logo">🏠</div>
+      <div class="login-title">Benvenuto in ManageYuHome</div>
+      <div class="text-muted">Pochi dati e la tua casa è pronta.</div>
+    </div>
+
+    <form method="post" autocomplete="off">
+      <h2 class="impostazioni-gruppo-titolo">La tua casa</h2>
+      <div class="form-group">
+        <label class="form-label" for="nome_casa">Nome da mostrare nell'app</label>
+        <input class="form-control" type="text" id="nome_casa" name="nome_casa" maxlength="60"
+               value="{{ dati.get('nome_casa', '') }}" placeholder="es. Casa Rossi">
+      </div>
+
+      <h2 class="impostazioni-gruppo-titolo">Amministratore</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="nome">Il tuo nome *</label>
+          <input class="form-control" type="text" id="nome" name="nome" value="{{ dati.get('nome', '') }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="username">Username *</label>
+          <input class="form-control" type="text" id="username" name="username" autocomplete="username"
+                 autocapitalize="none" value="{{ dati.get('username', '') }}" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email">Email (facoltativa, per i promemoria)</label>
+        <input class="form-control" type="email" id="email" name="email" value="{{ dati.get('email', '') }}">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="password">Password *</label>
+          <input class="form-control" type="password" id="password" name="password" autocomplete="new-password"
+                 minlength="{{ min_password }}" required>
+          <div class="text-muted" style="font-size:.78rem">Almeno {{ min_password }} caratteri</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="conferma">Ripeti la password *</label>
+          <input class="form-control" type="password" id="conferma" name="conferma" autocomplete="new-password"
+                 minlength="{{ min_password }}" required>
+        </div>
+      </div>
+
+      <h2 class="impostazioni-gruppo-titolo">Moduli da usare</h2>
+      <div class="text-muted" style="font-size:.85rem;margin-bottom:.6rem">
+        Potrai accenderli o spegnerli quando vuoi da Impostazioni.
+      </div>
+      {% include '_scelta_moduli.html' %}
+
+      <h2 class="impostazioni-gruppo-titolo" style="margin-top:1.2rem">Conferma</h2>
+      <div class="form-group">
+        <label class="form-label" for="codice">Codice di configurazione *</label>
+        <input class="form-control" type="text" id="codice" name="codice" autocapitalize="none"
+               value="{{ dati.get('codice', '') }}" required>
+        <div class="text-muted" style="font-size:.78rem">
+          Lo trovi nel terminale in cui hai avviato l'app o nel file <code>{{ file_codice }}</code>:
+          dimostra che sei tu ad averla installata.
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Inizia</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

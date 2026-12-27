@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}Amministra Abbonamenti — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">📋 Amministra abbonamenti</div>
+  <div class="d-flex">
+    <a href="{{ url_for('abbonamenti.attivi') }}" class="btn btn-secondary">← Abbonamenti</a>
+    <a href="{{ url_for('abbonamenti.nuovo') }}" class="btn btn-primary">+ Nuovo</a>
+  </div>
+</div>
+
+<!-- FILTRI -->
+<div class="filtri-bar">
+  <form method="get" style="display:contents">
+    <select name="categoria" onchange="this.form.submit()"
+            style="flex:2;min-width:140px;padding:.45rem .7rem;font-size:.9rem;border:1.5px solid var(--bordo);border-radius:8px;background:var(--sfondo);min-height:40px">
+      <option value="">Tutte le categorie</option>
+      {% for chiave, icona in categorie.items() %}
+        <option value="{{ chiave }}" {% if filtro_categoria==chiave %}selected{% endif %}>{{ icona }} {{ chiave | capitalize }}</option>
+      {% endfor %}
+    </select>
+    <select name="stato" onchange="this.form.submit()"
+            style="flex:1;min-width:120px;padding:.45rem .7rem;font-size:.9rem;border:1.5px solid var(--bordo);border-radius:8px;background:var(--sfondo);min-height:40px">
+      <option value="">Tutti gli stati</option>
+      <option value="attivi"      {% if filtro_stato=='attivi'      %}selected{% endif %}>Attivi</option>
+      <option value="disattivati" {% if filtro_stato=='disattivati' %}selected{% endif %}>Disattivati</option>
+    </select>
+    {% if filtro_categoria or filtro_stato %}
+      <a href="{{ url_for('abbonamenti.amministra') }}" class="btn btn-sm btn-secondary">✕</a>
+    {% endif %}
+  </form>
+</div>
+
+<!-- TABELLA -->
+{% if abbonamenti %}
+<div class="card" style="padding:0">
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th><th>Categoria</th><th>Periodo</th><th>Importo</th>
+          <th>Rinnovo</th><th>Stato</th><th>Azioni</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for a in abbonamenti %}
+        <tr {% if not a.attivo %}style="opacity:.6"{% endif %}>
+          <td>{% if not a.attivo %}<span style="text-decoration:line-through">{{ a.nome }}</span>{% else %}{{ a.nome }}{% endif %}</td>
+          <td>{{ categorie.get(a.categoria, '📦') }} {{ a.categoria | capitalize }}</td>
+          <td>{{ a.periodo | capitalize }}</td>
+          <td>{{ a.importo | euro }}</td>
+          <td>{{ a.giorno_rinnovo if a.giorno_rinnovo else '—' }}</td>
+          <td>
+            {% if a.attivo %}
+              <span class="badge badge-success">✅ Attivo</span>
+            {% else %}
+              <span class="badge badge-normal">⏸ Disattivato</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex">
+              <a href="{{ url_for('abbonamenti.modifica', id=a.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+              <a href="{{ url_for('abbonamenti.toggle', id=a.id) }}"
+                 class="btn btn-sm {% if a.attivo %}btn-warning{% else %}btn-success{% endif %}"
+                 onclick="return confirm('{% if a.attivo %}Disattivare{% else %}Riattivare{% endif %} {{ a.nome }}?')">
+                {% if a.attivo %}⏸{% else %}▶️{% endif %}
+              </a>
+              <form method="post" action="{{ url_for('abbonamenti.elimina', id=a.id) }}"
+                    style="display:inline" onsubmit="return confirm('Eliminare definitivamente {{ a.nome }}?')">
+                <button type="submit" class="btn btn-sm btn-danger">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessun abbonamento trovato con questi filtri.
+</div>
+{% endif %}
+
+{% endblock %}

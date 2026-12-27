@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Accesso — {{ nome_casa }}{% endblock %}
+{% block content %}
+<div style="display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:380px">
+  <div class="login-box">
+    <div class="login-logo">🏠</div>
+    <div class="login-title">{{ nome_casa }}</div>
+    <div class="login-subtitle">Accedi per continuare</div>
+
+    <form method="post" autocomplete="on">
+      <div class="form-group" style="text-align:left">
+        <label class="form-label" for="username">Username</label>
+        <input class="form-control" type="text" id="username" name="username"
+               autocomplete="username" required autofocus>
+      </div>
+      <div class="form-group" style="text-align:left">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" type="password" id="password" name="password"
+               autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:.5rem">
+        🔑 Accedi
+      </button>
+    </form>
+
+    {% if passkey_ok %}
+    <div id="pk-box" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--bordo)">
+      <button type="button" id="pk-accedi" class="btn btn-secondary" style="width:100%;justify-content:center">
+        🔑 Accedi con passkey
+      </button>
+      <div class="text-muted" style="font-size:.78rem;margin-top:.4rem">
+        Senza scrivere nulla: conferma con impronta, volto o PIN. Funziona solo se hai già creato una passkey su questo dispositivo (Profilo → Passkey).
+      </div>
+      <div id="pk-errore" class="text-muted" style="font-size:.82rem;margin-top:.5rem;color:var(--rosso,#c0392b)"></div>
+    </div>
+    <script src="{{ url_for('static', filename='js/passkey.js') }}"></script>
+    <script>
+    (function () {
+      if (!window.Passkey || !Passkey.supportato()) return;
+      document.getElementById('pk-box').style.display = 'block';
+      document.getElementById('pk-accedi').addEventListener('click', function () {
+        var btn = this, err = document.getElementById('pk-errore');
+        err.textContent = ''; btn.disabled = true;
+        Passkey.accedi(false, false).catch(function (e) {
+          err.textContent = Passkey.errore(e); btn.disabled = false;
+        });
+      });
+    })();
+    </script>
+    {% endif %}
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-container" style="margin:1rem 0 0">
+        {% for cat, msg in messages %}
+          <div class="flash flash-{{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+</div>
+{% endblock %}

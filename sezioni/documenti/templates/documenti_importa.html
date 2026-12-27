@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Importa documento — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">➕ Importa documento</div>
+  <a href="{{ url_for('documenti.index') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="text-muted" style="font-size:.85rem;margin-bottom:.75rem">
+  Scegli che tipo di documento stai importando: cambia il modo in cui viene acquisito e archiviato.
+  I documenti A4 restano in formato A4 e, quando li esporti o li invii, ogni pagina riporta
+  sul bordo destro la dicitura di copia.
+</div>
+
+<div class="card">
+  <div class="fw-bold" style="margin-bottom:.4rem">1. In quale categoria?</div>
+  <div class="d-flex" style="gap:.4rem;flex-wrap:wrap">
+    {% for k, c in categorie.items() %}
+    <a href="{{ url_for('documenti.importa', categoria=k) }}"
+       class="btn btn-sm {% if categoria == k %}btn-primary{% else %}btn-secondary{% endif %}">{{ c.icona }} {{ c.label }}</a>
+    {% endfor %}
+  </div>
+  <div class="text-muted" style="font-size:.78rem;margin-top:.4rem">
+    «Materiale e varie» raccoglie quello che non rientra nelle altre voci (manuali, contratti, lettere, ricevute…)
+    e viene archiviato in una cartella separata sul server.
+  </div>
+</div>
+
+<div class="fw-bold" style="margin:.75rem 0 .4rem">2. Che tipo di documento stai importando?</div>
+{% for chiave, m in modi.items() %}
+<a class="card" style="display:block;text-decoration:none;color:inherit"
+   href="{% if chiave == 'carta' %}{{ url_for('documenti.nuovo', categoria=categoria) }}{% else %}{{ url_for('documenti.nuovo_a4', modo=chiave, categoria=categoria) }}{% endif %}">
+  <div class="d-flex" style="gap:.9rem;align-items:center">
+    <div style="font-size:2rem">{{ m.icona }}</div>
+    <div>
+      <div class="fw-bold">{{ m.titolo }}</div>
+      <div class="text-muted" style="font-size:.85rem">{{ m.descr }}</div>
+    </div>
+  </div>
+</a>
+{% endfor %}
+{% endblock %}

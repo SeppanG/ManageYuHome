@@ -1,0 +1,358 @@
+{% extends 'base.html' %}
+{% block title %}{% if record %}Modifica messaggio{% else %}Nuovo messaggio{% endif %} — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">{% if record %}✏️ Modifica messaggio{% else %}📝 Nuovo messaggio{% endif %}</div>
+  <a href="{{ url_for('bacheca.index') }}" class="btn btn-secondary" id="btnIndietro">← Indietro</a>
+</div>
+
+<div class="card">
+  <form method="post" id="formMessaggio" enctype="multipart/form-data">
+
+    <div class="form-group">
+      <label class="form-label">Messaggio *</label>
+      <textarea class="form-control" name="testo" id="testo" rows="4"
+                placeholder="Scrivi per la famiglia..." required autofocus>{{ record.testo if record else '' }}</textarea>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Priorità</label>
+        <select class="form-control" name="priorita" id="priorita">
+          <option value="normale" {% if record and record.priorita == 'normale' %}selected{% endif %}>📄 Normale</option>
+          <option value="importante" {% if record and record.priorita == 'importante' %}selected{% endif %}>❗ Importante</option>
+          <option value="urgente" {% if record and record.priorita == 'urgente' %}selected{% endif %}>🚨 Urgente</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Scade il (opzionale)</label>
+        <input class="form-control" type="date" name="scade_il" id="scade_il"
+               value="{{ record.scade_il if record and record.scade_il else '' }}">
+      </div>
+    </div>
+
+    <!-- ORA / LUOGO: visibili solo se si imposta una data (utile per appuntamenti) -->
+    <div id="wrapOraLuogo" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">🕐 Ora (opzionale)</label>
+          <input class="form-control" type="time" name="ora" id="ora"
+                 value="{{ record.ora if record and record.ora else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">📍 Luogo (opzionale)</label>
+          <input class="form-control" type="text" name="luogo" id="luogo"
+                 placeholder="es. San Donà, Studio dott. Bagolin"
+                 value="{{ record.luogo if record and record.luogo else '' }}">
+        </div>
+      </div>
+    </div>
+
+    <!-- REMINDER SCADENZA: visibile solo se si imposta una data -->
+    <div id="wrapReminder" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">⏰ Anticipo promemoria (giorni prima della scadenza)</label>
+          <input class="form-control" type="number" name="giorni_anticipo" id="giorni_anticipo"
+                 min="1" max="365" placeholder="es. 3"
+                 value="{{ record.giorni_anticipo if record and record.giorni_anticipo else '' }}">
+          <div class="text-muted" style="font-size:.78rem;margin-top:.25rem" id="msgAnticipo"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ALLEGATI: immagini e PDF, anche più di uno -->
+    <div class="form-group">
+      <label class="form-label">📎 Allegati (immagini o PDF, opzionale)</label>
+      {% if allegati %}
+        <div class="allegati-esistenti">
+          {% for a in allegati %}
+          <label>
+            <input type="checkbox" name="rimuovi_allegato" value="{{ a.id }}" style="accent-color:var(--rosso, #c0392b)">
+            <span>🗑 Rimuovi</span>
+            <a href="{{ url_for('bacheca.allegato', aid=a.id) }}" target="_blank" rel="noopener">
+              {{ '🖼️' if a.tipo == 'immagine' else '📄' }} {{ a.nome_originale }}</a>
+          </label>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <input class="form-control" type="file" name="allegati" id="inputAllegati" multiple
+             accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif,application/pdf,.pdf">
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem" id="msgAllegati">
+        Massimo {{ max_allegati }} file per messaggio, 12 MB in tutto per ogni invio. Le foto grandi vengono rimpicciolite in automatico.
+      </div>
+    </div>
+
+    {% if not record %}
+    <!-- ANTEPRIMA LIVE: visibile solo se qualcuno sta scrivendo a te (solo per i nuovi messaggi) -->
+    <div id="livePreview" style="display:none;
+         background:var(--verde-bg);border:1.5px dashed var(--verde);
+         border-radius:var(--radius);padding:.75rem 1rem;margin-bottom:1rem">
+      <div style="font-size:.8rem;font-weight:700;color:var(--verde);margin-bottom:.4rem">
+        ✍️ Qualcuno sta scrivendo…
+      </div>
+      <div id="livePreviewTesto" style="font-size:.9rem;white-space:pre-wrap"></div>
+      <div id="livePreviewMeta" style="font-size:.75rem;color:var(--testo-muted);margin-top:.3rem"></div>
+    </div>
+    {% endif %}
+
+    <!-- DESTINATARI -->
+    <div class="form-group">
+      <label class="form-label">👥 Destinatari e notifiche</label>
+      {% if tutti_utenti %}
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.25rem" id="wrapDestinatari">
+          <label style="display:flex;align-items:center;gap:.35rem;cursor:pointer">
+            <input type="checkbox" id="chkTutti" {% if not dest_selezionati %}checked{% endif %}
+                   style="width:1rem;height:1rem;accent-color:var(--verde)">
+            <span>👨‍👩‍👧‍👦 Tutti</span>
+          </label>
+          {% for u in tutti_utenti %}
+          <label style="display:flex;align-items:center;gap:.35rem;cursor:pointer" class="chk-dest-label">
+            <input type="checkbox" name="destinatari" value="{{ u.id }}" class="chk-dest"
+                   {% if u.id in dest_selezionati %}checked{% endif %}
+                   style="width:1rem;height:1rem;accent-color:var(--verde)">
+            <span>{{ u.nome }}{% if u.id == utente.id %} (tu){% endif %}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="text-muted" style="font-size:.78rem;margin-top:.3rem">
+          "Tutti" oppure le persone che scegli (anche tu). Vedono il messaggio e ricevono
+          l'email di pubblicazione e i promemoria di scadenza. Gli amministratori vedono comunque tutti i messaggi.
+        </div>
+      {% else %}
+        <div class="text-muted" style="font-size:.85rem">Nessun utente registrato.</div>
+      {% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">{% if record %}💾 Salva modifiche{% else %}📌 Pubblica{% endif %}</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  var testo      = document.getElementById('testo');
+  var chkTutti   = document.getElementById('chkTutti');
+  var chkDest    = Array.from(document.querySelectorAll('.chk-dest'));
+  var liveBox    = document.getElementById('livePreview');
+  var liveTesto  = document.getElementById('livePreviewTesto');
+  var liveMeta   = document.getElementById('livePreviewMeta');
+  var bozzaTimer = null;
+  var pollTimer  = null;
+
+  // ── LOGICA CHECKBOX DESTINATARI ──────────────────────────────
+  if (chkTutti) {
+    chkTutti.addEventListener('change', function() {
+      if (this.checked) chkDest.forEach(c => c.checked = false);
+      aggiornaBozza();
+    });
+    chkDest.forEach(function(c) {
+      c.addEventListener('change', function() {
+        if (this.checked) { chkTutti.checked = false; }
+        else if (chkDest.every(c2 => !c2.checked)) chkTutti.checked = true;
+        aggiornaBozza();
+      });
+    });
+  }
+
+  // ── GIORNI ANTICIPO: mostra/nasconde in base a scade_il ────────────
+  var scadeIl       = document.getElementById('scade_il');
+  var wrapReminder  = document.getElementById('wrapReminder');
+  var wrapOraLuogo  = document.getElementById('wrapOraLuogo');
+  var giorniInput   = document.getElementById('giorni_anticipo');
+  var msgAnticipo   = document.getElementById('msgAnticipo');
+
+  function aggiornaReminder() {
+    var dataScad = scadeIl.value;
+    if (!dataScad) {
+      wrapReminder.style.display = 'none';
+      wrapOraLuogo.style.display = 'none';
+      return;
+    }
+    wrapReminder.style.display = 'block';
+    wrapOraLuogo.style.display = 'block';
+
+
+    // Calcola e mostra la data di invio anticipo
+    if (giorniInput.value) {
+      var oggi     = new Date(); oggi.setHours(0,0,0,0);
+      var scadenza = new Date(dataScad);
+      var anticipo = new Date(scadenza);
+      anticipo.setDate(anticipo.getDate() - parseInt(giorniInput.value));
+
+      if (anticipo < oggi) {
+        anticipo = oggi;
+        msgAnticipo.style.color = 'var(--arancione, #e67e22)';
+        msgAnticipo.textContent = '⚠️ La data di anticipo è già passata: verrà inviato oggi o al prossimo ciclo notifiche.';
+      } else {
+        msgAnticipo.style.color = 'var(--testo-muted)';
+        var GIORNI_SETT_JS = ['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato']; // Date.getDay(): 0=Domenica … 6=Sabato
+        var giornoSett = GIORNI_SETT_JS[anticipo.getDay()];
+        var fmt = anticipo.toLocaleDateString('it-IT', {day:'2-digit',month:'2-digit',year:'numeric'});
+        msgAnticipo.textContent = '📅 Promemoria anticipato il ' + fmt + ', ' + giornoSett + ', poi ancora il giorno della scadenza.';
+      }
+    } else {
+      msgAnticipo.textContent = 'Se inserisci un valore, i destinatari riceveranno un promemoria N giorni prima + il giorno della scadenza.';
+      msgAnticipo.style.color = 'var(--testo-muted)';
+    }
+  }
+
+  scadeIl.addEventListener('change', aggiornaReminder);
+  giorniInput.addEventListener('input', aggiornaReminder);
+  aggiornaReminder(); // mostra subito il blocco anticipo se la scadenza è già precompilata (modifica)
+
+  var EDIT_MODE = {{ 'true' if record else 'false' }};
+
+  function destSelezionati() {
+    if (!chkTutti || chkTutti.checked) return [];
+    return chkDest.filter(c => c.checked).map(c => parseInt(c.value));
+  }
+
+  function aggiornaBozza() {
+    if (EDIT_MODE) return; // niente bozze live quando si modifica un messaggio esistente
+    clearTimeout(bozzaTimer);
+    bozzaTimer = setTimeout(function() {
+      fetch('{{ url_for("bacheca.salva_bozza") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ testo: testo.value, destinatari: destSelezionati() })
+      });
+    }, 800);
+  }
+
+  if (!EDIT_MODE) {
+    testo.addEventListener('input', aggiornaBozza);
+
+    // ── POLLING BOZZE ALTRUI (ogni 3s) ───────────────────────────
+    function pollBozze() {
+      fetch('{{ url_for("bacheca.bozze_live") }}')
+        .then(r => r.json())
+        .then(function(bozze) {
+          if (bozze.length > 0) {
+            var b = bozze[0]; // mostra la più recente
+            liveTesto.textContent = b.testo;
+            liveMeta.textContent  = '— ' + b.autore + ' → ' + b.destinatari;
+            liveBox.style.display = 'block';
+          } else {
+            liveBox.style.display = 'none';
+          }
+        })
+        .catch(function() {});
+    }
+
+    pollTimer = setInterval(pollBozze, 3000);
+    pollBozze(); // prima chiamata immediata
+  }
+
+  // ── CANCELLA BOZZA quando si lascia la pagina ────────────────
+  function cancellaBozza() {
+    if (EDIT_MODE) return;
+    navigator.sendBeacon('{{ url_for("bacheca.cancella_bozza") }}');
+  }
+
+  // ── ALLEGATI: rimpicciolisce le foto grandi prima dell'invio ──────
+  // Le foto del telefono pesano 3-6 MB l'una: oltre i 12 MB per invio il
+  // server rifiuta tutto. Qui le foto JPG/PNG/WEBP sopra 1,5 MB vengono
+  // ridotte (lato lungo 2000px, JPEG qualità 0,85). PDF e HEIC restano come sono.
+  var inputAllegati = document.getElementById('inputAllegati');
+  var msgAllegati   = document.getElementById('msgAllegati');
+  var LIMITE_TOT    = 12 * 1024 * 1024 - 300 * 1024;  // margine per i campi di testo
+  var MAX_FILE      = {{ max_allegati }};
+  var testoAllegatiBase = msgAllegati.textContent;
+  var inElaborazione = false;
+
+  function riduciImmagine(file) {
+    return new Promise(function(resolve) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.5 * 1024 * 1024) {
+        return resolve(file);
+      }
+      // FileReader → data: URL (le blob: URL sono bloccate dalla Content-Security-Policy)
+      var lettore = new FileReader();
+      lettore.onerror = function() { resolve(file); };
+      lettore.onload = function() { carica(lettore.result); };
+      lettore.readAsDataURL(file);
+      function carica(url) {
+      var img = new Image();
+      img.onload = function() {
+        var lato = 2000, w = img.naturalWidth, h = img.naturalHeight;
+        var k = Math.min(1, lato / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(function(blob) {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          var nome = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+          try { resolve(new File([blob], nome, {type: 'image/jpeg'})); }
+          catch (e) { resolve(file); }
+        }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function() { resolve(file); };
+      img.src = url;
+      }
+    });
+  }
+
+  function totaleFile() {
+    var t = 0;
+    Array.from(inputAllegati.files).forEach(function(f) { t += f.size; });
+    return t;
+  }
+
+  function mostraStatoAllegati() {
+    var n = inputAllegati.files.length;
+    if (!n) { msgAllegati.textContent = testoAllegatiBase; msgAllegati.style.color = ''; return; }
+    var mb = (totaleFile() / 1024 / 1024).toFixed(1).replace('.', ',');
+    var txt = n + (n === 1 ? ' file scelto' : ' file scelti') + ' · ' + mb + ' MB';
+    if (n > MAX_FILE) {
+      msgAllegati.style.color = 'var(--rosso, #c0392b)';
+      txt += ' — troppi file: massimo ' + MAX_FILE + ' per messaggio.';
+    } else if (totaleFile() > LIMITE_TOT) {
+      msgAllegati.style.color = 'var(--rosso, #c0392b)';
+      txt += ' — troppo pesanti: massimo 12 MB in tutto. Togli qualche file.';
+    } else {
+      msgAllegati.style.color = '';
+    }
+    msgAllegati.textContent = txt;
+  }
+
+  inputAllegati.addEventListener('change', function() {
+    var originali = Array.from(inputAllegati.files);
+    if (!originali.length || typeof DataTransfer === 'undefined') { mostraStatoAllegati(); return; }
+    inElaborazione = true;
+    msgAllegati.textContent = '⏳ Preparo gli allegati…';
+    Promise.all(originali.map(riduciImmagine)).then(function(ridotti) {
+      try {
+        var dt = new DataTransfer();
+        ridotti.forEach(function(f) { dt.items.add(f); });
+        inputAllegati.files = dt.files;
+      } catch (e) { /* browser vecchio: si inviano gli originali */ }
+      inElaborazione = false;
+      mostraStatoAllegati();
+    });
+  });
+
+  document.getElementById('formMessaggio').addEventListener('submit', function(ev) {
+    if (inElaborazione) {
+      ev.preventDefault();
+      msgAllegati.textContent = '⏳ Attendi un attimo: sto ancora preparando gli allegati…';
+      return;
+    }
+    if (inputAllegati.files.length > MAX_FILE || totaleFile() > LIMITE_TOT) {
+      ev.preventDefault();
+      mostraStatoAllegati();
+      inputAllegati.scrollIntoView({behavior: 'smooth', block: 'center'});
+      return;
+    }
+    clearInterval(pollTimer);
+    // Non cancellare la bozza al submit: routes.py lo fa dopo il salvataggio
+  });
+
+  document.getElementById('btnIndietro').addEventListener('click', cancellaBozza);
+  window.addEventListener('beforeunload', cancellaBozza);
+
+})();
+</script>
+{% endblock %}

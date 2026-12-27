@@ -1,0 +1,30 @@
+# Dati e segreti: non devono MAI finire nel repository
+database/*
+!database/*.py
+uploads/
+logs/
+credenziali/
+*.db
+*.db-journal
+*.key
+*.token
+*.env
+.env*
+token.json
+client_secret*.json
+config.ini
+*.zip
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Sistema ed editor
+.DS_Store
+._*
+.smbdelete*
+.idea/
+.vscode/

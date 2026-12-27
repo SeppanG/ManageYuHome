@@ -1,0 +1,18 @@
+{# Sezione della pagina unica Impostazioni (impostazioni.html) #}
+<div class="card">
+  <form method="post" action="{{ url_for('impostazioni.generale') }}">
+    <div class="form-group">
+      <label class="form-label" for="nome_casa">Nome da mostrare nell'app</label>
+      <input class="form-control" type="text" id="nome_casa" name="nome_casa" maxlength="60" value="{{ nome_casa }}">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="dominio">Indirizzo pubblico (facoltativo)</label>
+      <input class="form-control" type="text" id="dominio" name="dominio" autocapitalize="none"
+             value="{{ dominio_app }}" placeholder="es. miacasa.duckdns.org">
+      <div class="text-muted" style="font-size:.78rem">
+        Serve per i link nelle email e per usare le passkey. Lascialo vuoto se usi l'app solo in casa.
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+  </form>
+</div>

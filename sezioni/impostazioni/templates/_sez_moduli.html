@@ -1,0 +1,11 @@
+{# Sezione della pagina unica Impostazioni (impostazioni.html) #}
+<div class="card">
+  <div class="text-muted" style="font-size:.85rem;margin-bottom:.9rem">
+    Un modulo spento sparisce dal menu per tutti e non invia promemoria.
+    I suoi dati restano al sicuro: li ritrovi quando lo riaccendi.
+  </div>
+  <form method="post" action="{{ url_for('impostazioni.moduli_attivi') }}">
+    {% include '_scelta_moduli.html' %}
+    <button type="submit" class="btn btn-primary btn-block" style="margin-top:1rem">💾 Salva moduli attivi</button>
+  </form>
+</div>

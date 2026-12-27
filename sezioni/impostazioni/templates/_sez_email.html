@@ -1,0 +1,116 @@
+{# Sezione della pagina unica Impostazioni (impostazioni.html) #}
+<!-- GUIDA GMAIL -->
+<details class="card" style="background:var(--verde-bg);border:1.5px solid var(--verde)">
+  <summary class="card-title" style="cursor:pointer">📖 Come configurare Gmail</summary>
+  <div style="font-size:.88rem;line-height:1.6;margin-top:.6rem">
+    <p>Per usare Gmail come mittente <strong>non usare la password normale</strong> — Gmail richiede
+    una <strong>App Password</strong> dedicata:</p>
+    <ol style="margin:.5rem 0 0 1.2rem">
+      <li>Vai su <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">myaccount.google.com/security</a></li>
+      <li>Attiva la <strong>Verifica in due passaggi</strong> se non è già attiva</li>
+      <li>Vai su <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a></li>
+      <li>Crea una nuova App Password → seleziona <em>Posta</em> e <em>Altro</em> → nome: <code>ManageYuHome</code></li>
+      <li>Copia la password di 16 caratteri generata e incollala nel campo qui sotto</li>
+    </ol>
+    <p style="margin-top:.5rem">I valori Gmail predefiniti (host, porta, TLS) sono già impostati correttamente.</p>
+  </div>
+</details>
+
+<!-- FORM CONFIGURAZIONE -->
+<div class="card">
+  <div class="card-header"><div class="card-title">⚙️ Configurazione SMTP</div></div>
+  <form method="post" action="{{ url_for('impostazioni.email') }}">
+    <input type="hidden" name="azione" value="salva">
+
+    <div class="form-group">
+      <label class="form-label">Indirizzo mittente (email dell'account Gmail)</label>
+      <input class="form-control" type="email" name="smtp_mittente"
+             value="{{ cfg.smtp_mittente }}" placeholder="nome.casa@esempio.com" required>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">App Password Gmail (16 caratteri, senza spazi)</label>
+      <input class="form-control" type="password" name="smtp_password"
+             value="{{ cfg.smtp_password }}" placeholder="xxxx xxxx xxxx xxxx"
+             autocomplete="new-password">
+      {% if cfg.smtp_password %}
+        <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+          🔑 Password già configurata — lascia vuoto per non modificarla.
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Server SMTP</label>
+        <input class="form-control" type="text" name="smtp_host"
+               value="{{ cfg.smtp_host }}" placeholder="smtp.gmail.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Porta</label>
+        <input class="form-control" type="number" name="smtp_porta"
+               value="{{ cfg.smtp_porta }}" placeholder="587">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+        <input type="checkbox" name="smtp_tls" {% if cfg.smtp_tls == '1' %}checked{% endif %}
+               style="width:1rem;height:1rem;accent-color:var(--verde)">
+        <span>Usa STARTTLS (raccomandato per Gmail con porta 587)</span>
+      </label>
+    </div>
+
+    <hr style="margin:1rem 0;border-color:var(--bordo)">
+
+    <div style="font-weight:700;margin-bottom:.5rem">🌙 Fascia oraria invio promemoria</div>
+    <div class="text-muted" style="font-size:.82rem;margin-bottom:.75rem">
+      I promemoria automatici (scadenze, reminder bacheca) vengono inviati solo in questo orario,
+      così le notifiche non disturbano il sonno.
+      L'invio immediato dalla bacheca non è soggetto a questo limite.
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Dalle</label>
+        <input class="form-control" type="time" name="email_ora_inizio"
+               value="{{ cfg.email_ora_inizio }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alle</label>
+        <input class="form-control" type="time" name="email_ora_fine"
+               value="{{ cfg.email_ora_fine }}">
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva configurazione</button>
+  </form>
+</div>
+
+<!-- FORM TEST -->
+<div class="card">
+  <div class="card-header"><div class="card-title">🧪 Invia email di test</div></div>
+  {% if not cfg.smtp_mittente or not cfg.smtp_password %}
+    <div class="text-muted" style="font-size:.88rem">
+      Salva prima la configurazione per poter inviare un'email di test.
+    </div>
+  {% else %}
+    <form method="post" action="{{ url_for('impostazioni.email') }}">
+      <input type="hidden" name="azione" value="test">
+      <div class="form-row" style="align-items:flex-end">
+        <div class="form-group" style="flex:1">
+          <label class="form-label">Invia un'email di prova a</label>
+          <input class="form-control" type="email" name="test_destinatario"
+                 placeholder="tuamail@esempio.com">
+        </div>
+        <div class="form-group">
+          <button type="submit" class="btn btn-secondary">📤 Invia test</button>
+        </div>
+      </div>
+    </form>
+  {% endif %}
+</div>
+
+<div class="text-muted" style="font-size:.82rem;margin:.5rem 0 0">
+  📬 La coda delle email in attesa (fuori fascia oraria) si trova ora nella
+  pagina <a href="{{ url_for('impostazioni.log_invii') }}">🧾 Log invii</a>.
+</div>

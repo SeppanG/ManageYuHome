@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% block title %}Bacheca — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">📌 Bacheca</div>
+  <a href="{{ url_for('bacheca.nuovo') }}" class="btn btn-primary">+ Messaggio</a>
+</div>
+
+<!-- ORDINAMENTO: scadenza (default) / inserimento / nome creatore -->
+<div class="d-flex" style="gap:.4rem;flex-wrap:wrap;margin-bottom:.75rem">
+  <a href="{{ url_for('bacheca.index', ordina='scadenza') }}"
+     class="btn btn-sm {% if ordina == 'scadenza' %}btn-primary{% else %}btn-secondary{% endif %}">📅 Scadenza</a>
+  <a href="{{ url_for('bacheca.index', ordina='inserimento') }}"
+     class="btn btn-sm {% if ordina == 'inserimento' %}btn-primary{% else %}btn-secondary{% endif %}">🕒 Inserimento</a>
+  <a href="{{ url_for('bacheca.index', ordina='creatore') }}"
+     class="btn btn-sm {% if ordina == 'creatore' %}btn-primary{% else %}btn-secondary{% endif %}">👤 Creatore</a>
+</div>
+
+<!-- BANNER BOZZE LIVE (visibile solo se qualcuno sta scrivendo a te) -->
+<div id="liveBanner" style="display:none;
+     background:var(--verde-bg);border:1.5px dashed var(--verde);
+     border-radius:var(--radius);padding:.65rem 1rem;margin-bottom:.75rem;
+     animation:pulse 1.5s ease-in-out infinite">
+  <div style="font-size:.82rem;font-weight:700;color:var(--verde)">✍️ Sta scrivendo…</div>
+  <div id="liveBannerTesto" style="font-size:.9rem;margin-top:.2rem;white-space:pre-wrap"></div>
+  <div id="liveBannerMeta" style="font-size:.75rem;color:var(--testo-muted);margin-top:.2rem"></div>
+</div>
+
+{% if messaggi %}
+  {% for m in messaggi %}
+    <div class="messaggio-card {{ m.priorita }}">
+      <div class="messaggio-header">
+        <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+          {% if m.priorita == 'urgente' %}
+            <span class="badge badge-danger">🚨 Urgente</span>
+          {% elif m.priorita == 'importante' %}
+            <span class="badge badge-warning">❗ Importante</span>
+          {% else %}
+            <span class="badge badge-normal">📄 Normale</span>
+          {% endif %}
+          {% if m.label_destinatari != 'Tutti' %}
+            <span class="badge badge-info" title="Destinatari">
+              👤 {{ m.label_destinatari }}
+            </span>
+          {% endif %}
+          {% if m.giorni_mancanti is not none %}
+            <span class="badge {{ 'badge-danger' if m.stato_scadenza == 'danger'
+                                   else ('badge-warning' if m.stato_scadenza == 'warn'
+                                   else 'badge-normal') }}"
+                  title="Scade {{ m.scade_il | data_it }}">
+              {% if m.giorni_mancanti < 0 %}{{ -m.giorni_mancanti }} gg fa
+              {% elif m.giorni_mancanti == 0 %}Oggi
+              {% elif m.giorni_mancanti == 1 %}Domani
+              {% else %}{{ m.giorni_mancanti }} gg{% endif %}
+            </span>
+          {% endif %}
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.3rem">
+          <div style="display:flex;gap:.4rem">
+            <button type="button" class="btn btn-sm btn-success"
+                    onclick="apriModalConcludi({{ m.id }})">✅<span class="btn-testo"> Concludi</span></button>
+            {% if utente.id == m.utente_id or utente.ruolo == 'admin' %}
+              <a href="{{ url_for('bacheca.modifica', mid=m.id) }}"
+                 class="btn btn-sm btn-outline">✏️<span class="btn-testo"> Modifica</span></a>
+              <a href="{{ url_for('bacheca.elimina', mid=m.id) }}"
+                 class="btn btn-sm btn-danger"
+                 onclick="return confirm('Eliminare?')">🗑</a>
+            {% endif %}
+          </div>
+          <div class="messaggio-autore-meta">
+            {{ m.autore }} · {{ m.creato_il[:16] }}
+          </div>
+        </div>
+      </div>
+      <div class="messaggio-testo" style="margin-top:.4rem">{{ m.testo }}</div>
+      {% if m.allegati %}
+        <div class="messaggio-allegati">
+          {% for al in m.allegati %}
+            {% if al.anteprima %}
+              <a class="allegato-img" href="{{ url_for('bacheca.allegato', aid=al.id) }}" target="_blank" rel="noopener"
+                 title="{{ al.nome_originale }}">
+                <img src="{{ url_for('bacheca.allegato', aid=al.id) }}" alt="{{ al.nome_originale }}" loading="lazy">
+              </a>
+            {% else %}
+              <a class="allegato-file" href="{{ url_for('bacheca.allegato', aid=al.id) }}" target="_blank" rel="noopener"
+                 title="{{ al.nome_originale }}">
+                {{ '📄' if al.tipo == 'pdf' else '🖼️' }} <span>{{ al.nome_originale }}</span>
+              </a>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if m.scade_il %}
+        <div class="messaggio-footer">
+          <div class="messaggio-scadenza {{ m.stato_scadenza or 'ok' }}">
+            📅 {{ m.scade_il | data_it }}{% if m.giorno_settimana %} · {{ m.giorno_settimana }}{% endif %}{% if m.ora %} · 🕐 {{ m.ora }}{% endif %}{% if m.luogo %} · 📍 {{ m.luogo }}{% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="vuoto">
+    <div class="vuoto-icon">📭</div>
+    Nessun messaggio in bacheca.<br>
+    <a href="{{ url_for('bacheca.nuovo') }}" class="btn btn-primary mt-2">Scrivi il primo</a>
+  </div>
+{% endif %}
+
+<!-- CODA CONCLUSI: card grigie, collassate di default -->
+{% if conclusi %}
+  <details class="conclusi-box">
+    <summary>✅ Conclusi ({{ conclusi | length }})</summary>
+    <div style="margin-top:.75rem">
+      {% for m in conclusi %}
+        <div class="messaggio-card {{ m.priorita }} concluso">
+          <div class="messaggio-header">
+            <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+              <span class="badge badge-success">✅ Concluso</span>
+              {% if m.label_destinatari != 'Tutti' %}
+                <span class="badge badge-info" title="Destinatari">👤 {{ m.label_destinatari }}</span>
+              {% endif %}
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.3rem">
+              <div style="display:flex;gap:.4rem">
+                <a href="{{ url_for('bacheca.riapri', mid=m.id) }}"
+                   class="btn btn-sm btn-outline"
+                   onclick="return confirm('Riaprire questo messaggio?')">↩️<span class="btn-testo"> Riapri</span></a>
+                {% if utente.id == m.utente_id or utente.ruolo == 'admin' %}
+                  <a href="{{ url_for('bacheca.elimina', mid=m.id) }}"
+                     class="btn btn-sm btn-danger"
+                     onclick="return confirm('Eliminare definitivamente?')">🗑</a>
+                {% endif %}
+              </div>
+              <div class="messaggio-autore-meta">
+                {{ m.autore }} · {{ m.creato_il[:16] }}
+              </div>
+            </div>
+          </div>
+          <div class="messaggio-testo" style="margin-top:.4rem">{{ m.testo }}</div>
+      {% if m.allegati %}
+        <div class="messaggio-allegati">
+          {% for al in m.allegati %}
+            {% if al.anteprima %}
+              <a class="allegato-img" href="{{ url_for('bacheca.allegato', aid=al.id) }}" target="_blank" rel="noopener"
+                 title="{{ al.nome_originale }}">
+                <img src="{{ url_for('bacheca.allegato', aid=al.id) }}" alt="{{ al.nome_originale }}" loading="lazy">
+              </a>
+            {% else %}
+              <a class="allegato-file" href="{{ url_for('bacheca.allegato', aid=al.id) }}" target="_blank" rel="noopener"
+                 title="{{ al.nome_originale }}">
+                {{ '📄' if al.tipo == 'pdf' else '🖼️' }} <span>{{ al.nome_originale }}</span>
+              </a>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+          {% if m.nota_conclusione %}
+            <div class="messaggio-nota">📝 {{ m.nota_conclusione }}</div>
+          {% endif %}
+          {% if m.scade_il %}
+            <div class="messaggio-footer">
+              <div class="messaggio-scadenza ok">
+                📅 scadeva {{ m.scade_il | data_it }}{% if m.giorno_settimana %} · {{ m.giorno_settimana }}{% endif %}{% if m.ora %} · 🕐 {{ m.ora }}{% endif %}{% if m.luogo %} · 📍 {{ m.luogo }}{% endif %}
+              </div>
+            </div>
+          {% endif %}
+          <div class="messaggio-meta">
+            ✅ Concluso da <strong>{{ m.concluso_da_nome or '—' }}</strong> il {{ m.concluso_il[:16] if m.concluso_il else '—' }}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </details>
+{% endif %}
+
+<!-- MODALE: nota opzionale alla conclusione -->
+<div id="modalConcludi" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-title">✅ Concludi messaggio</div>
+    <p class="text-muted" style="font-size:.85rem;margin:.2rem 0 .75rem">
+      Il messaggio non viene eliminato: passa tra i "Conclusi", in grigio. Puoi lasciare una nota (opzionale).
+    </p>
+    <form method="POST" id="formConcludi">
+      <textarea name="nota" class="form-control" rows="3"
+                placeholder="Es. Fatto, comprato il latte…"></textarea>
+      <div style="display:flex;gap:.5rem;margin-top:.75rem;justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="chiudiModalConcludi()">Annulla</button>
+        <button type="submit" class="btn btn-success">✔️ Conferma</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<style>
+@keyframes pulse {
+  0%,100% { opacity:1; }
+  50%      { opacity:.7; }
+}
+</style>
+<script>
+(function() {
+  var banner      = document.getElementById('liveBanner');
+  var bannerTesto = document.getElementById('liveBannerTesto');
+  var bannerMeta  = document.getElementById('liveBannerMeta');
+
+  function pollBozze() {
+    fetch('{{ url_for("bacheca.bozze_live") }}')
+      .then(r => r.json())
+      .then(function(bozze) {
+        if (bozze.length > 0) {
+          var b = bozze[0];
+          bannerTesto.textContent = b.testo;
+          bannerMeta.textContent  = '— ' + b.autore + ' → ' + b.destinatari;
+          banner.style.display = 'block';
+        } else {
+          banner.style.display = 'none';
+        }
+      })
+      .catch(function() {});
+  }
+
+  setInterval(pollBozze, 3000);
+  pollBozze();
+})();
+</script>
+
+<script>
+// ── MODALE "Concludi" ─────────────────────────────────────────────────────
+// Trucco: genero l'URL base con mid=0 e sostituisco lo 0 finale con l'id reale,
+// così non serve toccare il backend per costruire l'azione del form.
+var BASE_CONCLUDI = "{{ url_for('bacheca.concludi', mid=0) }}";
+
+function apriModalConcludi(mid) {
+  var form = document.getElementById('formConcludi');
+  form.action = BASE_CONCLUDI.replace(/\/0$/, '/' + mid);
+  form.querySelector('textarea[name="nota"]').value = '';
+  document.getElementById('modalConcludi').classList.add('show');
+}
+
+function chiudiModalConcludi() {
+  document.getElementById('modalConcludi').classList.remove('show');
+}
+
+// Chiudi cliccando sull'overlay (fuori dal box) o con Esc
+document.getElementById('modalConcludi').addEventListener('click', function(e) {
+  if (e.target === this) chiudiModalConcludi();
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') chiudiModalConcludi();
+});
+</script>
+{% endblock %}

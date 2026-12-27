@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1b4332">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ nome_casa }}">
+  <title>{% block title %}{{ nome_casa }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=25">
+</head>
+<body>
+
+{% if utente_corrente %}
+
+<!-- ── TOPBAR ─────────────────────────────────────────────── -->
+<header class="topbar">
+  <div class="topbar-brand">
+    <span>🏠</span>
+    <span>{{ nome_casa }}</span>
+  </div>
+
+  <!-- Nav desktop -->
+  <nav class="topbar-nav">
+    <a href="{{ url_for('home.index') }}"
+       class="{% if request.endpoint == 'home.index' %}active{% endif %}">🏡 Home</a>
+
+    {# Le voci arrivano da moduli.py: compaiono solo i moduli accesi #}
+    {% for elemento in menu_principale %}
+      {% set attivo = request.blueprint in elemento.moduli %}
+      {% if elemento.gruppo %}
+    <div class="nav-dropdown">
+      <a href="{{ elemento.voci[0].url }}" class="{% if attivo %}active{% endif %}">
+        {{ elemento.gruppo.icona }} {{ elemento.gruppo.nome }} ▾
+      </a>
+      <div class="nav-dropdown-menu">
+        {% for v in elemento.voci %}
+        {% if v is none %}<div class="dropdown-divider"></div>
+        {% else %}<a href="{{ v.url }}">{{ v.icona }} {{ v.nome }}</a>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+      {% else %}
+    <a href="{{ elemento.voce.url }}" class="{% if attivo %}active{% endif %}">{{ elemento.voce.icona }} {{ elemento.voce.nome }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+
+  <!-- Dropdown utente: Profilo · Utenti (admin) · Esci -->
+  <div class="nav-dropdown user-dropdown">
+    <a href="#" class="user-dropdown-trigger">
+      👤 {{ utente_corrente.nome }} ▾
+    </a>
+    <div class="nav-dropdown-menu user-dropdown-menu">
+      <a href="{{ url_for('auth.profilo') }}"
+         class="{% if 'profilo' in (request.endpoint or '') %}active{% endif %}">⚙️ Profilo</a>
+      {% for elemento in menu_utente %}
+      <a href="{{ elemento.voce.url }}"
+         class="{% if request.blueprint in elemento.moduli %}active{% endif %}">{{ elemento.voce.icona }} {{ elemento.voce.nome }}</a>
+      {% endfor %}
+      {% if utente_corrente.ruolo == 'admin' %}
+      <a href="{{ url_for('auth.utenti') }}"
+         class="{% if 'utenti' in (request.endpoint or '') %}active{% endif %}">👥 Utenti</a>
+      <a href="{{ url_for('impostazioni.index') }}"
+         class="{% if request.endpoint in ('impostazioni.index', 'impostazioni.email', 'impostazioni.scadenze', 'impostazioni.documenti') %}active{% endif %}">⚙️ Impostazioni</a>
+      <a href="{{ url_for('impostazioni.log_invii') }}"
+         class="{% if request.endpoint == 'impostazioni.log_invii' %}active{% endif %}">🧾 Log invii</a>
+      <a href="{{ url_for('impostazioni.backup') }}"
+         class="{% if request.endpoint == 'impostazioni.backup' %}active{% endif %}">🗄️ Backup e sistema</a>
+      {% endif %}
+      <div class="dropdown-divider"></div>
+      <a href="{{ url_for('auth.logout') }}" class="dropdown-logout">🚪 Esci</a>
+      <div class="text-muted" style="font-size:.7rem;text-align:center;padding:.4rem 0 .1rem">v{{ versione_app }}</div>
+    </div>
+  </div>
+</header>
+
+<!-- ── BOTTOM TAB BAR mobile ─────────────────────────────────────────
+     Solo Home resta fissa; le altre pagine vivono in una tendina che si
+     apre verso l'alto (bottone "Menu"), con al centro il nome della
+     pagina corrente. Così la barra ha sempre 3 elementi, indipendente-
+     mente da quante pagine vengono aggiunte in futuro, ed è immune ai
+     problemi di spazio con font di sistema ingrandito. -->
+{% set menu_mobile = menu_principale + menu_utente %}
+{% set ns = namespace(icona='🏡', nome='Home') %}
+{% for elemento in menu_mobile if request.blueprint in elemento.moduli %}
+  {% if elemento.gruppo %}
+    {# Fra le voci del gruppo vale quella della pagina aperta, altrimenti il gruppo #}
+    {% set ns.icona = elemento.gruppo.icona %}{% set ns.nome = elemento.gruppo.nome %}
+    {% for v in elemento.voci if v and v.endpoint == request.endpoint
+         and v.argomenti.get('categoria', '') == request.args.get('categoria', '') %}
+      {% set ns.icona = v.icona %}{% set ns.nome = v.nome %}
+    {% endfor %}
+  {% else %}
+    {% set ns.icona = elemento.voce.icona %}{% set ns.nome = elemento.voce.nome %}
+  {% endif %}
+{% endfor %}
+
+<nav class="bottombar">
+  <a href="{{ url_for('home.index') }}"
+     class="bottombar-home {% if request.endpoint == 'home.index' %}active{% endif %}">
+    <span class="tab-icon">🏡</span>
+    <span>Home</span>
+  </a>
+
+  <div class="bottombar-current">
+    <span class="tab-icon">{{ ns.icona }}</span>
+    <span class="bottombar-current-label">{{ ns.nome }}</span>
+  </div>
+
+  <button type="button" class="bottombar-menu-trigger" id="bottombarMenuBtn"
+          aria-haspopup="true" aria-expanded="false" aria-controls="bottombarMenu">
+    <span class="tab-icon">▲</span>
+    <span>Menu</span>
+  </button>
+
+  <div class="bottombar-menu" id="bottombarMenu">
+    {% for elemento in menu_mobile %}
+      {% set attivo = request.blueprint in elemento.moduli %}
+      {% if not elemento.gruppo %}
+        <a href="{{ elemento.voce.url }}" class="{% if attivo %}active{% endif %}">
+          <span class="tab-icon">{{ elemento.voce.icona }}</span>{{ elemento.voce.nome }}
+        </a>
+      {% else %}
+        <div class="bottombar-menu-group {% if attivo %}open{% endif %}">
+          <button type="button" class="bottombar-menu-group-header {% if attivo %}active{% endif %}">
+            <span class="tab-icon">{{ elemento.gruppo.icona }}</span>{{ elemento.gruppo.nome }}
+            <span class="chevron">▲</span>
+          </button>
+          <div class="bottombar-menu-group-panel">
+            {% for v in elemento.voci %}
+              {% if v is none %}
+                <div class="dropdown-divider"></div>
+              {% else %}
+                <a href="{{ v.url }}" class="{% if v.endpoint == request.endpoint and v.argomenti.get('categoria', '') == request.args.get('categoria', '') %}active{% endif %}">
+                  <span class="tab-icon">{{ v.icona }}</span>{{ v.nome }}
+                </a>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</nav>
+
+{% endif %}
+
+<main class="main-content {% if not utente_corrente %}main-guest{% endif %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-container">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</main>
+
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/grafico-assi-fissi.js') }}?v=4"></script>
+<script>
+  // Font più grandi e leggibili per tutti i grafici (canvas non eredita
+  // le impostazioni di "testo grande" del telefono, quindi alziamo le
+  // dimensioni di base per tutta l'app)
+  if (window.Chart) {
+    Chart.defaults.font.size = 13;
+    Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    Chart.defaults.color = '#212529';
+    Chart.defaults.plugins.legend.labels.font = { size: 13 };
+    Chart.defaults.plugins.tooltip.titleFont = { size: 13, weight: '700' };
+    Chart.defaults.plugins.tooltip.bodyFont = { size: 13 };
+    Chart.defaults.elements.point.radius = 3;
+    Chart.defaults.elements.point.hoverRadius = 5;
+    Chart.defaults.elements.line.borderWidth = 3;
+  }
+
+  // Auto-dismiss flash dopo 9s (prima erano 4s: troppo poco per leggere
+  // messaggi più lunghi come quelli di riavvio/aggiornamento)
+  setTimeout(() => {
+    document.querySelectorAll('.flash').forEach(el => {
+      el.style.transition = 'opacity .5s';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 500);
+    });
+  }, 9000);
+
+  // Dropdown desktop (Bollette + Utente) — comportamento identico per entrambi.
+  // Piccolo ritardo prima di richiudere al mouseleave: tollera la minima
+  // imprecisione del mouse nel passaggio dal link al menu (senza, su Chrome
+  // desktop il menu si richiude troppo facilmente e diventa difficile
+  // arrivare a cliccare una voce).
+  document.querySelectorAll('.nav-dropdown').forEach(dd => {
+    const trigger = dd.querySelector('a');
+
+    const apri = () => {
+      clearTimeout(dd._hoverTimer);
+      dd.classList.add('open');
+    };
+    const chiudiConRitardo = () => {
+      clearTimeout(dd._hoverTimer);
+      dd._hoverTimer = setTimeout(() => dd.classList.remove('open'), 300);
+    };
+
+    // Solo col mouse: col dito il browser simula anche l'ingresso del mouse, e
+    // il tocco aprirebbe e richiuderebbe subito il menu.
+    let colMouse = false;
+    dd.addEventListener('pointerenter', e => {
+      colMouse = e.pointerType === 'mouse';
+      if (colMouse) apri();
+    });
+    dd.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') chiudiConRitardo(); });
+
+    trigger.addEventListener('click', e => {
+      if (window.innerWidth < 768 || trigger.classList.contains('user-dropdown-trigger')) {
+        e.preventDefault();
+        clearTimeout(dd._hoverTimer);
+        if (colMouse) apri(); else dd.classList.toggle('open');
+      }
+    });
+  });
+  // Chiudi i dropdown se clicco fuori
+  document.addEventListener('click', e => {
+    document.querySelectorAll('.nav-dropdown.open').forEach(dd => {
+      if (!dd.contains(e.target)) {
+        clearTimeout(dd._hoverTimer);
+        dd.classList.remove('open');
+      }
+    });
+  });
+
+  // Bottombar mobile: tendina "Menu" verso l'alto con le pagine secondarie
+  (() => {
+    const btn = document.getElementById('bottombarMenuBtn');
+    const menu = document.getElementById('bottombarMenu');
+    if (!btn || !menu) return;
+
+    const chiudi = () => {
+      menu.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+    };
+    const apri = () => {
+      menu.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+    };
+
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      menu.classList.contains('open') ? chiudi() : apri();
+    });
+    document.addEventListener('click', e => {
+      if (menu.classList.contains('open') && !menu.contains(e.target) && e.target !== btn) {
+        chiudi();
+      }
+    });
+
+    // Sotto-gruppi a fisarmonica (Contabilità / Documenti) dentro la
+    // tendina "Menu": un tocco sull'intestazione apre/chiude solo quel
+    // gruppo, senza richiudere l'intera tendina. Quello che contiene la
+    // pagina corrente parte già aperto (classe "open" impostata dal
+    // template), gli altri restano chiusi.
+    menu.querySelectorAll('.bottombar-menu-group-header').forEach(header => {
+      header.addEventListener('click', e => {
+        e.stopPropagation();
+        header.closest('.bottombar-menu-group').classList.toggle('open');
+      });
+    });
+  })();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

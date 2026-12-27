@@ -1,0 +1,62 @@
+#!/bin/bash
+# ============================================================
+#  MANAGEYUHOME — Guida configurazione FritzBox 7590
+#  Esegui questo script per ottenere l'IP della Raspberry
+#  e le istruzioni precise per il FritzBox
+# ============================================================
+
+IP_LAN=$(hostname -I | awk '{print $1}')
+IP_PUB=$(curl -s https://api.ipify.org 2>/dev/null || echo "non rilevato")
+MAC=$(ip link show eth0 2>/dev/null | awk '/ether/{print $2}' || echo "vedi ifconfig")
+
+echo "╔══════════════════════════════════════════╗"
+echo "║   ManageYuHome — Configurazione FritzBox ║"
+echo "╚══════════════════════════════════════════╝"
+echo ""
+echo "Dati di questa Raspberry:"
+echo "  IP locale : $IP_LAN"
+echo "  IP pubblico: $IP_PUB"
+echo "  MAC       : $MAC"
+echo ""
+echo "══════════════════════════════════════════"
+echo " ISTRUZIONI FRITZBOX 7590"
+echo "══════════════════════════════════════════"
+echo ""
+echo "Apri http://fritz.box nel browser, poi:"
+echo ""
+echo "┌─ PASSO 1: IP fisso alla Raspberry ───────"
+echo "│  Rete domestica → Rete → scheda 'Dispositivi'"
+echo "│  Clicca la matita su questa Raspberry"
+echo "│  Spunta 'Assegna sempre stesso indirizzo IPv4'"
+echo "│  IP da assegnare: $IP_LAN"
+echo "│  Clicca OK e riavvia la Raspberry"
+echo "└───────────────────────────────────────────"
+echo ""
+echo "┌─ PASSO 2: Port forwarding ────────────────"
+echo "│  Internet → Condivisioni → Porte"
+echo "│  → 'Aggiungi dispositivo per condivisioni'"
+echo "│  Seleziona questa Raspberry ($IP_LAN)"
+echo "│  → 'Nuova condivisione'"
+echo "│"
+echo "│  Regola 1 (HTTPS - app):"
+echo "│    Applicazione: HTTPS"
+echo "│    Porta esterna: 443"
+echo "│    Porta interna: 443"
+echo "│"
+echo "│  Regola 2 (HTTP - solo per certificato SSL):"
+echo "│    Applicazione: HTTP"
+echo "│    Porta esterna: 80"
+echo "│    Porta interna: 80"
+echo "└───────────────────────────────────────────"
+echo ""
+echo "┌─ PASSO 3: DuckDNS integrato (opzionale) ──"
+echo "│  Internet → Condivisioni → DNS Dinamico"
+echo "│  Spunta 'Utilizza DNS dinamico'"
+echo "│  Provider: www.duckdns.org"
+echo "│  Nome dominio: il-tuo-nome.duckdns.org"
+echo "│  Nome utente: token"
+echo "│  Password: IL-TUO-TOKEN-DUCKDNS"
+echo "└───────────────────────────────────────────"
+echo ""
+echo "Dopo aver configurato il FritzBox esegui:"
+echo "  bash raspberry/05_ssl.sh il-tuo-nome.duckdns.org la-tua@email"

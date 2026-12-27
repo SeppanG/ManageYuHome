@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% block title %}{% if record %}Modifica{% else %}Nuova{% endif %} Acqua — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">💧 {% if record %}Modifica bolletta{% else %}Nuova bolletta acqua{% endif %}</div>
+  <a href="{{ url_for('bollette.acqua') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+{% if not record %}
+<div class="card" style="background:var(--verde-bg);border:1.5px dashed var(--verde)">
+  <form method="post" action="{{ url_for('bollette.acqua_importa_pdf') }}" enctype="multipart/form-data"
+        id="formImportaPdf"
+        style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+    <span style="font-size:1.6rem">📄</span>
+    <div style="flex:1;min-width:200px">
+      <div class="fw-bold">Importa da PDF</div>
+      <div class="text-muted" style="font-size:.8rem">Carica la bolletta e i campi si compilano da soli</div>
+    </div>
+    <input type="file" name="pdf_bolletta" accept="application/pdf" required
+           style="flex:1;min-width:180px">
+    <button type="submit" class="btn btn-primary btn-sm">⬆️ Carica</button>
+  </form>
+  {% if importato and importato.fornitore %}
+    <div class="text-muted" style="font-size:.78rem;margin-top:.5rem">
+      ✅ Riconosciuto: {{ importato.fornitore }}
+      {% if importato.campi_mancanti %} · campi da completare: {{ importato.campi_mancanti | join(', ') }}{% endif %}
+      {% if importato.consumo %} · mc consumati: {{ importato.consumo }} (inserisci tu le letture contatore qui sotto, oppure scrivi il consumo direttamente nel campo "mc consumati"){% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="post" id="formAcqua"
+        action="{{ url_for('bollette.acqua_modifica', id=record.id) if record else url_for('bollette.acqua_nuova') }}">
+
+    <!-- DATA EMISSIONE -->
+    <div class="form-group">
+      <label class="form-label">Data emissione bolletta</label>
+      <input class="form-control" type="date" name="emissione"
+             value="{{ record.emissione if record and record.emissione else '' }}">
+    </div>
+
+    <!-- DATE PERIODO e GIORNI -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Data inizio periodo *</label>
+        <input class="form-control" type="date" id="data_inizio" name="data_inizio"
+               value="{{ record.data_inizio if record else (importato.data_inizio if importato else '') }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Data fine periodo *</label>
+        <input class="form-control" type="date" id="data_fine" name="data_fine"
+               value="{{ record.data_fine if record else (importato.data_fine if importato else '') }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Giorni <span class="calc-badge">⚡ auto</span></label>
+        <input class="form-control calc-field" type="number" id="gg" name="gg"
+               value="{{ record.gg if record else (importato.giorni if importato else '') }}" readonly>
+      </div>
+    </div>
+
+    <!-- LETTURE CONTATORE -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Prima lettura (mc)</label>
+        <input class="form-control" type="number" step="0.001" id="lettura_prima" name="lettura_prima"
+               value="" inputmode="decimal" placeholder="es. 1250.000">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Seconda lettura (mc)</label>
+        <input class="form-control" type="number" step="0.001" id="lettura_seconda" name="lettura_seconda"
+               value="" inputmode="decimal" placeholder="es. 1306.000">
+      </div>
+      <div class="form-group">
+        <label class="form-label">mc consumati * <span class="calc-badge">⚡ auto/manuale</span></label>
+        <input class="form-control" type="number" step="0.001" id="mc" name="mc"
+               value="{{ record.mc if record else (importato.consumo if importato else '') }}" required inputmode="decimal">
+      </div>
+    </div>
+    <div class="text-muted" style="font-size:.78rem;margin:-0.5rem 0 1rem">
+      Se hai importato da PDF, il consumo è già compilato — le letture contatore sopra sono opzionali e, se inserite, lo sovrascrivono.
+    </div>
+
+    <!-- CALCOLATI -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">€/mc <span class="calc-badge">⚡ auto</span></label>
+        <input class="form-control calc-field" type="number" step="0.0001" id="euro_mc" name="euro_mc"
+               value="{{ record.euro_mc if record else '' }}" readonly>
+      </div>
+      <div class="form-group">
+        <label class="form-label">€/gg <span class="calc-badge">⚡ auto</span></label>
+        <input class="form-control calc-field" type="number" step="0.0001" id="euro_gg" name="euro_gg"
+               value="{{ record.euro_gg if record else '' }}" readonly>
+      </div>
+    </div>
+
+    <!-- VOCI DI COSTO -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Quota fissa (€)</label>
+        <input class="form-control" type="number" step="0.01" name="fisso"
+               value="{{ record.fisso if record else (importato.fisso if importato and importato.fisso is not none else '0') }}" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Spesa acqua (€)</label>
+        <input class="form-control" type="number" step="0.01" id="spesa_acqua" name="spesa_acqua"
+               value="{{ record.spesa_acqua if record else (importato.spesa_energia if importato else '') }}" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fognatura (€)</label>
+        <input class="form-control" type="number" step="0.01" name="fognatura"
+               value="{{ record.fognatura if record else (importato.fognatura if importato and importato.fognatura is not none else '0') }}" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Depurazione (€)</label>
+        <input class="form-control" type="number" step="0.01" name="depurazione"
+               value="{{ record.depurazione if record else (importato.depurazione if importato and importato.depurazione is not none else '0') }}" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Oneri (€)</label>
+        <input class="form-control" type="number" step="0.01" name="oneri"
+               value="{{ record.oneri if record else (importato.oneri if importato and importato.oneri is not none else '0') }}" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Acconti pagati (€)</label>
+        <input class="form-control" type="number" step="0.01" name="acconti"
+               value="{{ record.acconti if record else '0' }}" inputmode="decimal">
+      </div>
+    </div>
+
+    <!-- TOTALE -->
+    <div class="form-group">
+      <label class="form-label">Totale da pagare (€) *</label>
+      <input class="form-control" type="number" step="0.01" name="totale"
+             value="{{ record.totale if record else (importato.spesa_totale if importato else '') }}" required inputmode="decimal">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Note</label>
+      <textarea class="form-control" name="note" rows="2">{{ record.note if record and record.note else (importato.note if importato else '') }}</textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  var di  = document.getElementById('data_inizio');
+  var df  = document.getElementById('data_fine');
+  var gg  = document.getElementById('gg');
+  var lp  = document.getElementById('lettura_prima');
+  var ls  = document.getElementById('lettura_seconda');
+  var mc  = document.getElementById('mc');
+  var sa  = document.getElementById('spesa_acqua');
+  var emc = document.getElementById('euro_mc');
+  var egg = document.getElementById('euro_gg');
+
+  function calcGiorni() {
+    if (di.value && df.value) {
+      var diff = Math.round((new Date(df.value) - new Date(di.value)) / 86400000);
+      if (diff > 0) { gg.value = diff; calcCampi(); }
+    }
+  }
+
+  function calcMc() {
+    var lpV = parseFloat(lp.value);
+    var lsV = parseFloat(ls.value);
+    if (!isNaN(lpV) && !isNaN(lsV) && lsV > lpV) {
+      mc.value = (lsV - lpV).toFixed(3);
+      calcCampi();
+    }
+  }
+
+  function calcCampi() {
+    var mcV  = parseFloat(mc.value);
+    var saV  = parseFloat(sa.value);
+    var ggV  = parseFloat(gg.value);
+
+    if (saV > 0 && mcV > 0) emc.value = (saV / mcV).toFixed(4);
+    else emc.value = '';
+
+    if (saV > 0 && ggV > 0) egg.value = (saV / ggV).toFixed(4);
+    else egg.value = '';
+  }
+
+  di.addEventListener('change', calcGiorni);
+  df.addEventListener('change', calcGiorni);
+  lp.addEventListener('input',  calcMc);
+  ls.addEventListener('input',  calcMc);
+  sa.addEventListener('input',  calcCampi);
+  mc.addEventListener('input',  calcCampi);
+
+  if (di.value && df.value) { calcGiorni(); }
+  calcCampi();
+})();
+</script>
+{% endblock %}

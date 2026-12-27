@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Abbonamenti — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">📋 Abbonamenti attivi</div>
+  <div class="d-flex">
+    <a href="{{ url_for('abbonamenti.index') }}" class="btn btn-outline">⏰ In scadenza{% if conteggio_rinnovi %} ({{ conteggio_rinnovi }}){% endif %}</a>
+    <a href="{{ url_for('abbonamenti.attivi') }}" class="btn btn-primary">📋 Attivi</a>
+    {% if utente.ruolo == 'admin' %}
+    <a href="{{ url_for('abbonamenti.amministra') }}" class="btn btn-secondary">🔧 Amministra</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- TOTALI -->
+<div class="dashboard-grid">
+  <div class="stat-card">
+    <div class="stat-icon">📅</div>
+    <div>
+      <div class="stat-valore">{{ totali.mensile | euro }}</div>
+      <div class="stat-label">Spesa mensile</div>
+    </div>
+  </div>
+  <div class="stat-card warning">
+    <div class="stat-icon">📆</div>
+    <div>
+      <div class="stat-valore">{{ totali.annuale | euro }}</div>
+      <div class="stat-label">Spesa annuale</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">✅</div>
+    <div>
+      <div class="stat-valore">{{ totali.count }}</div>
+      <div class="stat-label">Abbonamenti attivi</div>
+    </div>
+  </div>
+</div>
+
+<!-- LISTA ATTIVI raggruppata per categoria -->
+{% set categorie_usate = attivi | map(attribute='categoria') | unique | list %}
+{% for cat in categorie_usate %}
+  {% set items = attivi | selectattr('categoria', 'equalto', cat) | list %}
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">{{ categorie.get(cat, '📦') }} {{ cat | capitalize }}</div>
+      <div class="text-muted" style="font-size:.85rem">
+        {{ items | sum(attribute='importo_mensile') | round(2) | euro }}/mese
+      </div>
+    </div>
+    {% for a in items %}
+    <div class="abbonamento-row">
+      <div class="abbonamento-info">
+        <div class="fw-bold">{{ a.nome }}</div>
+        <div class="text-muted" style="font-size:.8rem">
+          {{ a.periodo | capitalize }}
+          {% if a.giorno_rinnovo %} · rinnovo il {{ a.giorno_rinnovo }}{% endif %}
+          {% if a.data_inizio %} · dal {{ a.data_inizio | data_it }}{% endif %}
+        </div>
+        {% if a.note %}<div class="text-muted" style="font-size:.78rem">📝 {{ a.note }}</div>{% endif %}
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div class="fw-bold">{{ a.importo_mensile | euro }}/mese</div>
+        <div class="text-muted" style="font-size:.75rem">{{ a.importo_annuale | euro }}/anno</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="vuoto"><div class="vuoto-icon">📭</div>Nessun abbonamento attivo.</div>
+{% endfor %}
+
+{% if utente.ruolo == 'admin' and disattivi %}
+<div class="text-muted" style="font-size:.85rem;text-align:center;margin-top:.5rem">
+  ⏸ {{ disattivi | length }} abbonamento{{ 's' if disattivi|length != 1 else '' }} disattivat{{ 'i' if disattivi|length != 1 else 'o' }} —
+  <a href="{{ url_for('abbonamenti.amministra', stato='disattivati') }}">vedi in Amministra</a>
+</div>
+{% endif %}
+
+{% endblock %}

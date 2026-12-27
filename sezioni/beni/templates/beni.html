@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Beni e acquisti — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">🧰 Beni e acquisti</div>
+  {% if utente.ruolo == 'admin' %}
+  <a href="{{ url_for('beni.nuovo') }}" class="btn btn-primary">+ Nuovo bene</a>
+  {% endif %}
+</div>
+
+<div class="d-flex" style="gap:.4rem;flex-wrap:wrap;margin-bottom:.5rem">
+  {% for k, label in stati.items() %}
+  <a href="{{ url_for('beni.index', tipo=tipo_filtro, stato=k) }}"
+     class="btn btn-sm {% if stato_filtro == k %}btn-primary{% else %}btn-secondary{% endif %}">{{ label }}</a>
+  {% endfor %}
+  <a href="{{ url_for('beni.index', tipo=tipo_filtro, stato='tutti') }}"
+     class="btn btn-sm {% if stato_filtro == 'tutti' %}btn-primary{% else %}btn-secondary{% endif %}">Tutti</a>
+</div>
+<div class="d-flex" style="gap:.4rem;flex-wrap:wrap;margin-bottom:.75rem">
+  <a href="{{ url_for('beni.index', stato=stato_filtro) }}"
+     class="btn btn-sm {% if not tipo_filtro %}btn-primary{% else %}btn-secondary{% endif %}">Tutti i tipi</a>
+  {% for k, t in tipi.items() %}
+  <a href="{{ url_for('beni.index', tipo=k, stato=stato_filtro) }}"
+     class="btn btn-sm {% if tipo_filtro == k %}btn-primary{% else %}btn-secondary{% endif %}">{{ t.icona }} {{ t.label }}</a>
+  {% endfor %}
+</div>
+
+<div class="dashboard-grid">
+  <div class="stat-card"><div class="stat-icon">🧰</div>
+    <div><div class="stat-valore">{{ righe | length }}</div><div class="stat-label">Beni</div></div></div>
+  <div class="stat-card"><div class="stat-icon">💶</div>
+    <div><div class="stat-valore">{{ totale | euro }}</div><div class="stat-label">Costo complessivo</div></div></div>
+</div>
+
+{% if righe %}
+<div class="card">
+  {% for r in righe %}{% set b = r.bene %}{% set g = r.garanzia %}
+  <div class="scadenza-row">
+    <div class="scadenza-icon">{{ b.tipo_info.icona }}</div>
+    <div class="scadenza-info">
+      <div class="fw-bold"><a href="{{ url_for('beni.dettaglio', id=b.id) }}" style="text-decoration:none;color:inherit">{{ b.nome }}</a></div>
+      <div class="text-muted" style="font-size:.8rem">
+        {{ b.marca or '' }} {{ b.modello or '' }}
+        {% if b.data_acquisto %} · acquistato il {{ b.data_acquisto | data_it }}{% endif %}
+        {% if b.luogo %} · 📍 {{ b.luogo }}{% endif %}
+        · Costo {{ r.costi.totale | euro }}
+      </div>
+    </div>
+    <div>
+      {% if b.stato != 'attivo' %}<span class="badge badge-normal">{{ b.stato_label }}</span>
+      {% elif g.stato == 'attiva' %}<span class="badge badge-success">Garanzia fino al {{ g.fine | data_it }}</span>
+      {% elif g.stato == 'in_scadenza' %}<span class="badge badge-warning">Garanzia: {{ g.giorni }} gg</span>
+      {% elif g.stato == 'scaduta' %}<span class="badge badge-normal">Garanzia scaduta</span>
+      {% else %}<span class="badge badge-normal">—</span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="vuoto"><div class="vuoto-icon">📭</div>Nessun bene registrato.
+  {% if utente.ruolo == 'admin' %}<br><a href="{{ url_for('beni.nuovo') }}" class="btn btn-primary mt-2">Aggiungi il primo</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

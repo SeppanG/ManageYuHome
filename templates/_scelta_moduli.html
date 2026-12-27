@@ -1,0 +1,13 @@
+{# Elenco dei moduli con casella: usa elenco_moduli e scelti (chiavi accese) #}
+<div style="display:flex;flex-direction:column;gap:.6rem">
+  {% for m in elenco_moduli %}
+  <label style="display:flex;align-items:flex-start;gap:.7rem;cursor:pointer;padding:.6rem .75rem;border-radius:8px;background:var(--sfondo)">
+    <input type="checkbox" name="moduli" value="{{ m.chiave }}" {% if m.chiave in scelti %}checked{% endif %}
+           style="width:1.2rem;height:1.2rem;margin-top:.15rem;flex-shrink:0;accent-color:var(--verde)">
+    <span>
+      <span style="font-weight:600">{{ m.icona }} {{ m.nome }}</span>
+      <span class="text-muted" style="display:block;font-size:.82rem">{{ m.descrizione }}</span>
+    </span>
+  </label>
+  {% endfor %}
+</div>

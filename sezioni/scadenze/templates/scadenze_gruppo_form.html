@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}{% if record %}Modifica{% else %}Nuovo{% endif %} Gruppo — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">📁 {% if record %}Modifica gruppo{% else %}Nuovo gruppo{% endif %}</div>
+  <a href="{{ url_for('scadenze.gruppi') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="card">
+  <form method="post">
+    <div class="form-group">
+      <label class="form-label">Nome *</label>
+      <input class="form-control" type="text" name="nome" required autofocus
+             value="{{ record.nome if record else '' }}"
+             placeholder="es. Auto di famiglia, Casa al mare, Documenti Luca...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Categoria</label>
+      <select class="form-control" name="categoria">
+        {% for cat, icona in categorie.items() %}
+        <option value="{{ cat }}" {% if record and record.categoria == cat %}selected{% endif %}>
+          {{ icona }} {{ cat | capitalize }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">
+      {% if record %}💾 Salva modifiche{% else %}✅ Crea gruppo{% endif %}
+    </button>
+  </form>
+</div>
+{% endblock %}

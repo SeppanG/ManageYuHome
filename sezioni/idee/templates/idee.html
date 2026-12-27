@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Idee per l'app — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">💡 Idee per l'app</div>
+</div>
+
+<p class="text-muted" style="font-size:.85rem;margin:-.25rem 0 .75rem">
+  Un elenco comune di modifiche o novità da fare a {{ nome_casa }}. Tutti possono aggiungere un'idea;
+  chi l'ha scritta (o l'amministratore) può eliminarla, solo l'amministratore la segna come eseguita o non applicabile.
+</p>
+
+<div class="card">
+  <form method="post" action="{{ url_for('idee.aggiungi') }}">
+    <div class="form-group" style="margin-bottom:.6rem">
+      <label class="form-label" for="testoIdea">Nuova idea</label>
+      <textarea class="form-control" name="testo" id="testoIdea" rows="2" maxlength="2000" required
+                placeholder="Es. Nella bacheca vorrei poter allegare le foto…"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">＋ Aggiungi idea</button>
+  </form>
+</div>
+
+{% macro riga_idea(i) %}
+  <li class="idea-item {{ i.stato }}">
+    <div class="idea-testo">{{ i.testo }}</div>
+    <div class="idea-meta">
+      {{ i.autore }} · {{ i.creato_il[:16] }}
+      {% if i.stato == 'eseguita' %}
+        · <span class="badge badge-success">✅ Eseguita</span>
+      {% elif i.stato == 'non_applicabile' %}
+        · <span class="badge badge-normal">🚫 Non applicabile</span>
+      {% endif %}
+      {% if i.stato != 'aperta' and i.gestita_da_nome %}
+        <span class="text-muted">da {{ i.gestita_da_nome }} il {{ i.gestita_il[:10] | data_it }}</span>
+      {% endif %}
+    </div>
+    {% if i.nota_admin %}
+      <div class="idea-nota">📝 {{ i.nota_admin }}</div>
+    {% endif %}
+
+    <div class="idea-azioni">
+      {% if utente.ruolo == 'admin' %}
+        {% if i.stato == 'aperta' %}
+          <details class="idea-gestisci">
+            <summary class="btn btn-sm btn-outline">⚙️ Gestisci</summary>
+            <form method="post" action="{{ url_for('idee.cambia_stato', iid=i.id) }}" style="margin-top:.5rem">
+              <input class="form-control" type="text" name="nota" maxlength="500"
+                     placeholder="Nota (opzionale), es. fatto nella v1.9.0">
+              <div style="display:flex;gap:.4rem;margin-top:.4rem;flex-wrap:wrap">
+                <button type="submit" name="stato" value="eseguita" class="btn btn-sm btn-success">✅ Eseguita</button>
+                <button type="submit" name="stato" value="non_applicabile" class="btn btn-sm btn-secondary">🚫 Non applicabile</button>
+              </div>
+            </form>
+          </details>
+        {% else %}
+          <form method="post" action="{{ url_for('idee.cambia_stato', iid=i.id) }}" style="display:inline">
+            <button type="submit" name="stato" value="aperta" class="btn btn-sm btn-outline">↩️ Riapri</button>
+          </form>
+        {% endif %}
+      {% endif %}
+      {% if utente.id == i.utente_id or utente.ruolo == 'admin' %}
+        <form method="post" action="{{ url_for('idee.elimina', iid=i.id) }}" style="display:inline"
+              onsubmit="return confirm('Eliminare questa idea?')">
+          <button type="submit" class="btn btn-sm btn-danger" title="Elimina">🗑</button>
+        </form>
+      {% endif %}
+    </div>
+  </li>
+{% endmacro %}
+
+<h3 class="idee-titolo">Da valutare ({{ aperte | length }})</h3>
+{% if aperte %}
+  <ul class="idee-lista">
+    {% for i in aperte %}{{ riga_idea(i) }}{% endfor %}
+  </ul>
+{% else %}
+  <div class="vuoto">
+    <div class="vuoto-icon">💡</div>
+    Nessuna idea in attesa. Scrivi la prima!
+  </div>
+{% endif %}
+
+{% if chiuse %}
+  <details class="conclusi-box">
+    <summary>✅ Gestite ({{ chiuse | length }})</summary>
+    <ul class="idee-lista" style="margin-top:.75rem">
+      {% for i in chiuse %}{{ riga_idea(i) }}{% endfor %}
+    </ul>
+  </details>
+{% endif %}
+
+{% endblock %}

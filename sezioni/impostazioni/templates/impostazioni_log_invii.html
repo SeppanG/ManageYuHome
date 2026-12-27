@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}Log invii — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">🧾 Log invii</div>
+</div>
+
+<div class="text-muted" style="font-size:.85rem;margin-bottom:.9rem">
+  Storico unificato di tutte le email inviate dall'app: promemoria scadenze,
+  promemoria messaggi (Bacheca), promemoria scadenza documenti e invii manuali
+  del PDF documenti (visibile solo agli amministratori).
+</div>
+
+{% if righe %}
+<div class="card" style="padding:0">
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th><th>Tipo</th><th>Dettaglio</th><th>Destinatari</th><th>Esito</th><th>Messaggio</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in righe %}
+        <tr>
+          <td style="white-space:nowrap">{{ r.data or '—' }}</td>
+          <td>{{ r.icona }}</td>
+          <td>{{ r.descrizione }}</td>
+          <td style="font-size:.85rem">
+            {% if r.destinatari %}
+              {{ r.destinatari | join(', ') }}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.esito == 'inviata' %}
+              <span class="badge badge-success">✅ Inviata</span>
+            {% elif r.esito == 'errore' %}
+              <span class="badge badge-danger">❌ Errore</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:.8rem">{{ r.messaggio or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessun invio registrato.
+</div>
+{% endif %}
+
+<!-- CODA EMAIL -->
+<div class="card" style="margin-top:1.25rem">
+  <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+    <div class="card-title">📬 Coda email</div>
+    {% set in_attesa = coda | selectattr('in_attesa') | list %}
+    {% if in_attesa %}
+      <form method="post" action="{{ url_for('impostazioni.svuota_coda') }}" style="margin:0">
+        <button type="submit" class="btn btn-sm btn-primary">📤 Invia ora ({{ in_attesa | length }})</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="text-muted" style="font-size:.82rem;margin-bottom:.75rem">
+    Le email inviate fuori dalla fascia oraria configurata restano qui in attesa.
+    Vengono normalmente svuotate dal cron mattutino; con il bottone sopra puoi inviarle subito.
+  </div>
+
+  {% if not coda %}
+    <div class="text-muted" style="font-size:.88rem">Nessuna email in coda.</div>
+  {% else %}
+    {% for e in coda %}
+      <div class="card" style="padding:.7rem .9rem;margin-bottom:.5rem">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+          <div style="min-width:0">
+            <div class="fw-bold" style="font-size:.9rem">{{ e.oggetto }}</div>
+            <div class="text-muted" style="font-size:.78rem">{{ e.destinatari | join(', ') }}</div>
+          </div>
+          {% if e.in_attesa %}
+            <span class="badge badge-info">⏳ in attesa</span>
+          {% else %}
+            <span class="badge badge-success">✅ inviata</span>
+          {% endif %}
+        </div>
+        <div class="text-muted" style="font-size:.75rem;margin-top:.3rem">
+          Creata il {{ e.creato_il[:16] }}
+          {% if e.inviato_il %} · inviata il {{ e.inviato_il[:16] }}{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  {% endif %}
+</div>
+
+{% endblock %}

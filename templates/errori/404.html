@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Pagina non trovata — {{ nome_casa }}{% endblock %}
+{% block content %}
+<div style="text-align:center;padding:3rem 1rem">
+  <div style="font-size:5rem">🔍</div>
+  <h1 style="font-size:2rem;font-weight:700;color:var(--verde-scuro);margin:.5rem 0">404</h1>
+  <p style="color:var(--testo-muted);margin-bottom:1.5rem">Questa pagina non esiste.</p>
+  <a href="{{ url_for('home.index') }}" class="btn btn-primary">🏡 Torna alla home</a>
+</div>
+{% endblock %}

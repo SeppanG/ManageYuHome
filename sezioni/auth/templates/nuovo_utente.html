@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Nuovo membro — {{ nome_casa }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">👤 Nuovo membro</div>
+  <a href="{{ url_for('auth.utenti') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="card">
+  <form method="post">
+    <div class="form-group">
+      <label class="form-label">Nome visualizzato *</label>
+      <input class="form-control" type="text" name="nome" placeholder="es. Luca" required autofocus>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Username *</label>
+      <input class="form-control" type="text" name="username" placeholder="es. marco"
+             autocomplete="username" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password *</label>
+      <input class="form-control" type="password" name="password"
+             autocomplete="new-password" minlength="8" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Ruolo</label>
+      <select class="form-control" name="ruolo">
+        <option value="membro">👨‍👩‍👧 Membro</option>
+        <option value="admin">👑 Admin</option>
+        <option value="ospite">👁 Ospite</option>
+      </select>
+    </div>
+
+    <hr style="margin:1rem 0;border-color:var(--bordo)">
+
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-control" type="email" name="email" placeholder="es. luca@esempio.com">
+      <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">
+        Se lasciata vuota verrà usato un indirizzo provvisorio — il membro potrà aggiornarla dal proprio profilo.
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Telefono</label>
+      <input class="form-control" type="tel" name="telefono" placeholder="+39 333 1234567">
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">✅ Crea membro</button>
+  </form>
+</div>
+
+{% endblock %}

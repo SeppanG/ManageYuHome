@@ -1,0 +1,24 @@
+{# Sezione della pagina unica Impostazioni (impostazioni.html) #}
+<div class="card">
+  <div class="text-muted" style="font-size:.85rem;margin-bottom:.9rem">
+    Imposta dopo quanti giorni un documento in scadenza viene segnalato come
+    "urgente" o "in scadenza" nella pagina Documenti e nello Scadenziario.
+  </div>
+  <form method="post" action="{{ url_for('impostazioni.documenti') }}">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Soglia "urgente" (giorni)</label>
+        <input class="form-control" type="number" min="0" name="preavviso_urgente"
+               value="{{ cfg_doc.preavviso_urgente }}" required>
+        <div class="text-muted" style="font-size:.78rem">Es. 7 = entro 7 giorni dalla scadenza (o già scaduto)</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Soglia "in scadenza" (giorni)</label>
+        <input class="form-control" type="number" min="0" name="preavviso_vicina"
+               value="{{ cfg_doc.preavviso_vicina }}" required>
+        <div class="text-muted" style="font-size:.78rem">Es. 30 = entro 30 giorni dalla scadenza</div>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">💾 Salva</button>
+  </form>
+</div>

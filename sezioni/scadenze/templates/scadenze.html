@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% block title %}Pagamenti — {{ nome_casa }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">💳 Pagamenti</div>
+  <div class="d-flex">
+    {% if utente_corrente.ruolo == 'admin' %}
+    <a href="{{ url_for('scadenze.amministra') }}" class="btn btn-secondary">📋 Amministra</a>
+    <a href="{{ url_for('scadenze.gruppi') }}" class="btn btn-secondary">📁 Gruppi</a>
+    <a href="{{ url_for('scadenze.nuova') }}" class="btn btn-primary">+ Nuova</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- TOTALE ANNO -->
+<div class="dashboard-grid">
+  <div class="stat-card">
+    <div class="stat-icon">💶</div>
+    <div>
+      <div class="stat-valore">{{ totale | euro }}</div>
+      <div class="stat-label">Totale {{ anno }}</div>
+    </div>
+  </div>
+  <div class="stat-card {% if scadute_list %}danger{% endif %}">
+    <div class="stat-icon">⛔</div>
+    <div>
+      <div class="stat-valore">{{ scadute_list | length }}</div>
+      <div class="stat-label">Scadute</div>
+    </div>
+  </div>
+  <div class="stat-card {% if prossime %}warning{% endif %}">
+    <div class="stat-icon">⏰</div>
+    <div>
+      <div class="stat-valore">{{ prossime | length }}</div>
+      <div class="stat-label">Entro 30 giorni</div>
+    </div>
+  </div>
+</div>
+
+<!-- SCADUTE — sempre in cima, da flaggare -->
+{% if scadute_list %}
+<div class="card" style="border:2px solid var(--rosso)">
+  <div class="card-header">
+    <div class="card-title" style="color:var(--rosso)">⛔ Scadute — da gestire</div>
+  </div>
+  {% for s in scadute_list %}
+  <div class="scadenza-row scaduta">
+    <div class="scadenza-icon">{{ s.gruppo.icona }}</div>
+    <div class="scadenza-info">
+      <div class="fw-bold">{{ s.gruppo.nome }} — {{ s.tipo }}</div>
+      <div class="text-muted" style="font-size:.8rem">
+        Scaduta il {{ s.data | data_it }} ({{ -s.giorni_mancanti }} giorni fa)
+        {% if s.importo %} · {{ s.importo | euro }}{% endif %}
+      </div>
+    </div>
+    {% if s.documento_id %}
+    <a href="{% if utente_corrente.ruolo == 'admin' %}{{ url_for('documenti.modifica', id=s.documento_id) }}{% else %}{{ url_for('documenti.index') }}{% endif %}"
+       class="btn btn-sm btn-secondary">📄 Vai al documento</a>
+    {% else %}
+    <button type="button" class="btn btn-sm btn-success"
+            onclick='apriModaleEseguiScadenza({{ s.id }}, {{ s.tipo|tojson }}, {{ s.gruppo.nome|tojson }}, {{ s.importo|tojson }}, {{ s.note|tojson }}, {{ 1 if s.ricorrente else 0 }})'>
+      ✓ Fatto
+    </button>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- PROSSIME 30 GIORNI -->
+{% if prossime %}
+<div class="card">
+  <div class="card-header"><div class="card-title">⏰ Prossime scadenze</div></div>
+  {% for s in prossime %}
+    {% if s.giorni_mancanti >= 0 %}
+    <div class="scadenza-row {{ s.stato }}">
+      <div class="scadenza-icon">{{ s.gruppo.icona }}</div>
+      <div class="scadenza-info">
+        <div class="fw-bold">{{ s.gruppo.nome }} — {{ s.tipo }}</div>
+        <div class="text-muted" style="font-size:.8rem">
+          {{ s.data | data_it }}
+          {% if s.importo %} · {{ s.importo | euro }}{% endif %}
+        </div>
+      </div>
+      <div>
+        {% if s.giorni_mancanti == 0 %}
+          <span class="badge badge-danger">Oggi</span>
+        {% elif s.giorni_mancanti <= 7 %}
+          <span class="badge badge-danger">{{ s.giorni_mancanti }} gg</span>
+        {% else %}
+          <span class="badge badge-warning">{{ s.giorni_mancanti }} gg</span>
+        {% endif %}
+      </div>
+      {% if s.documento_id %}
+      <a href="{% if utente_corrente.ruolo == 'admin' %}{{ url_for('documenti.modifica', id=s.documento_id) }}{% else %}{{ url_for('documenti.index') }}{% endif %}"
+         class="btn btn-sm btn-secondary">📄</a>
+      {% else %}
+      <button type="button" class="btn btn-sm btn-success"
+              onclick='apriModaleEseguiScadenza({{ s.id }}, {{ s.tipo|tojson }}, {{ s.gruppo.nome|tojson }}, {{ s.importo|tojson }}, {{ s.note|tojson }}, {{ 1 if s.ricorrente else 0 }})'>✓</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- SELETTORE ANNO -->
+<div class="filtri-bar">
+  <a href="{{ url_for('scadenze.index', anno=anno-1) }}" class="btn btn-sm btn-secondary">← {{ anno-1 }}</a>
+  <div style="flex:1;text-align:center;font-weight:700;color:var(--verde-scuro)">{{ anno }}</div>
+  <a href="{{ url_for('scadenze.index', anno=anno+1) }}" class="btn btn-sm btn-secondary">{{ anno+1 }} →</a>
+</div>
+
+<!-- VISTA MENSILE -->
+{% for m in mesi %}
+  {% if m.scadenze %}
+  <div class="card {% if m.is_corrente %}mese-corrente{% endif %}">
+    <div class="card-header">
+      <div class="card-title">
+        {% if m.is_corrente %}📍{% endif %} {{ m.mese_nome }}
+      </div>
+      <div class="text-muted" style="font-size:.85rem">{{ m.totale | euro }}</div>
+    </div>
+    {% for s in m.scadenze %}
+    <div class="scadenza-row {{ s.stato }}">
+      <div class="scadenza-icon">{{ s.gruppo.icona }}</div>
+      <div class="scadenza-info">
+        <div class="fw-bold">{{ s.gruppo.nome }} — {{ s.tipo }}</div>
+        <div class="text-muted" style="font-size:.8rem">
+          {{ s.data | data_it }}
+          {% if s.importo %} · {{ s.importo | euro }}{% endif %}
+          {% if s.ricorrente %} · 🔁 ricorrente{% endif %}
+        </div>
+        {% if s.note %}<div class="text-muted" style="font-size:.78rem">📝 {{ s.note }}</div>{% endif %}
+      </div>
+      <div class="scadenza-azioni">
+        {% if s.documento_id %}
+        <a href="{% if utente_corrente.ruolo == 'admin' %}{{ url_for('documenti.modifica', id=s.documento_id) }}{% else %}{{ url_for('documenti.index') }}{% endif %}"
+           class="btn btn-sm btn-secondary">📄 Documento</a>
+        {% else %}
+        <button type="button" class="btn btn-sm btn-success"
+                onclick='apriModaleEseguiScadenza({{ s.id }}, {{ s.tipo|tojson }}, {{ s.gruppo.nome|tojson }}, {{ s.importo|tojson }}, {{ s.note|tojson }}, {{ 1 if s.ricorrente else 0 }})'>✓</button>
+        {% if utente_corrente.ruolo == 'admin' %}
+        <a href="{{ url_for('scadenze.modifica', id=s.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}
+
+{% if mesi | selectattr('scadenze') | list | length == 0 %}
+<div class="vuoto">
+  <div class="vuoto-icon">📭</div>
+  Nessuna scadenza per il {{ anno }}.<br>
+  {% if utente_corrente.ruolo == 'admin' %}
+  <a href="{{ url_for('scadenze.nuova') }}" class="btn btn-primary mt-2">Aggiungi la prima</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% include '_esegui_modale.html' %}
+
+{% endblock %}
