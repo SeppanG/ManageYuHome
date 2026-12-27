@@ -133,4 +133,4 @@ I test lavorano su una copia temporanea dell'app e non toccano i tuoi dati. A og
 
 ## Licenza
 
-Da definire. Le librerie incluse in `static/js` hanno licenze proprie, elencate in [THIRD_PARTY_LICENSES.md](static/js/THIRD_PARTY_LICENSES.md).
+ManageYuHome è distribuita con [licenza MIT](LICENSE): puoi usarla, modificarla e ridistribuirla liberamente, senza garanzie. Le librerie incluse in `static/js` hanno licenze proprie, elencate in [THIRD_PARTY_LICENSES.md](static/js/THIRD_PARTY_LICENSES.md).
