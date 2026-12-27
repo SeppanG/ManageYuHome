@@ -31,7 +31,7 @@
     <div class="form-group">
       <label class="form-label">App Password Gmail (16 caratteri, senza spazi)</label>
       <input class="form-control" type="password" name="smtp_password"
-             value="{{ cfg.smtp_password }}" placeholder="xxxx xxxx xxxx xxxx"
+             placeholder="{{ '••••••••' if cfg.smtp_password else 'xxxx xxxx xxxx xxxx' }}"
              autocomplete="new-password">
       {% if cfg.smtp_password %}
         <div class="text-muted" style="font-size:.78rem;margin-top:.25rem">

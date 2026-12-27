@@ -1,5 +1,5 @@
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from conftest import PASSWORD, accedi
@@ -86,17 +86,22 @@ def test_scadenze_dei_soli_moduli_accesi(app, admin, accesi, attesi):
     assert {n for n in ('Bollo', 'Passaporto', 'Lavatrice') if n in pagina} == attesi
 
 
-def test_promemoria_solo_dei_moduli_accesi(app, admin, copia):
-    import moduli
-    from sezioni.impostazioni import cron
-    assert admin.get('/cron/promemoria?token=sbagliato').status_code == 403
-    token = cron.leggi_o_genera_segreto('cron.token', 24)
-    admin.post('/impostazioni/email', data={'azione': 'salva', 'email_ora_inizio': '00:00', 'email_ora_fine': '23:59'})
+def test_promemoria_solo_dei_moduli_accesi(app, admin):
+    import pianificatore
     accendi(admin, ['bacheca', 'bollette'])
-    risposta = admin.get(f'/cron/promemoria?token={token}').get_json()
-    assert risposta['ok'] and list(risposta['promemoria']) == ['bacheca']
     with app.app_context():
-        assert [c for c, _, _ in moduli.promemoria_attivi()] == ['bacheca']
+        esito = pianificatore.invia_promemoria()
+    assert esito['errori'] == [] and list(esito['esiti']) == ['coda', 'bacheca']
+
+
+def test_giro_automatico_una_volta_al_giorno(app, admin):
+    import pianificatore
+    with app.app_context():
+        assert not pianificatore.controlla(datetime(2030, 1, 1, 7, 59))
+        assert pianificatore.controlla(datetime(2030, 1, 1, 8, 0))
+        assert not pianificatore.controlla(datetime(2030, 1, 1, 12, 0))
+        assert pianificatore.controlla(datetime(2030, 1, 2, 20, 0))     # computer acceso tardi
+        assert not pianificatore.controlla(datetime(2030, 1, 3, 23, 0))  # fuori fascia oraria
 
 
 def test_solo_admin_sceglie_i_moduli_e_messaggi_riservati(app, admin):

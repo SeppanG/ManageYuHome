@@ -587,7 +587,7 @@ def pdf_pagine_a_jpeg(dati_pdf: bytes, qualita: int = 85, scala: float = 2.0) ->
     alcuna altra modifica al resto della sezione Documenti (OCR, versioni,
     stampa cumulativa continuano a vedere solo immagini, come sempre).
     Usa pypdfium2, già presente come dipendenza di pdfplumber (nessuna nuova
-    libreria di sistema da installare sul Raspberry).
+    libreria di sistema da installare).
     Solleva ValueError se il PDF non è leggibile.
     """
     import io

@@ -16,7 +16,7 @@ PASSWORD = 'password-di-prova'
 def copia(tmp_path_factory):
     cartella = tmp_path_factory.mktemp('app') / 'manageyuhome'
     shutil.copytree(RADICE, cartella, ignore=shutil.ignore_patterns(
-        '.git', '.venv', '__pycache__', 'uploads', '*.db', '*.key', '*.token', 'credenziali'))
+        '.git', '.venv', '__pycache__', 'uploads', '*.db', '*.key', '*.token', 'credenziali', 'avvio.json'))
     sys.path.insert(0, str(cartella))
     # Hash più leggeri: nei test conta la velocità, non la robustezza.
     genera = bcrypt.gensalt
@@ -61,5 +61,5 @@ def accedi(app, username='mario'):
 
 @pytest.fixture
 def admin(app, configura):
-    assert configura(app.test_client()).status_code == 302
+    assert 'Tutto pronto' in configura(app.test_client()).text
     return accedi(app)

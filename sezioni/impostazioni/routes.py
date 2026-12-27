@@ -15,10 +15,11 @@ from sezioni.auth.logica import login_richiesto, admin_richiesto
 from .logica import (get_config_smtp, salva_config_smtp, invia_email, lista_coda_email,
                       svuota_coda_email, lista_log_invii_unificato)
 from .backup import (lista_backup_log, avvia_backup_sistema_in_background,
-                      avvia_backup_dati_in_background, riavvia_servizio, riavvia_raspberry,
-                      aggiorna_codice, FREQUENZE_ETICHETTE)
+                      avvia_backup_dati_in_background, drive_collegato, riavvia_app, FREQUENZE_ETICHETTE)
 
 import moduli
+from config import BASE_DIR
+from rete import indirizzi, leggi_avvio
 
 bp = Blueprint('impostazioni', __name__, url_prefix='/impostazioni', template_folder='templates')
 
@@ -100,7 +101,7 @@ def email():
     if azione == 'salva':
         salva_config_smtp({
             'smtp_mittente':    request.form.get('smtp_mittente', '').strip(),
-            'smtp_password':    request.form.get('smtp_password', '').strip(),
+            'smtp_password':    request.form.get('smtp_password', '').strip() or cfg['smtp_password'],
             'smtp_host':        request.form.get('smtp_host', 'smtp.gmail.com').strip(),
             'smtp_porta':       request.form.get('smtp_porta', '587').strip(),
             'smtp_tls':         '1' if request.form.get('smtp_tls') else '0',
@@ -209,6 +210,8 @@ def backup():
         log=lista_backup_log(),
         frequenza=get_impostazione('backup_auto_frequenza', 'settimana'),
         frequenze=FREQUENZE_ETICHETTE,
+        drive=drive_collegato(),
+        cartella=BASE_DIR,
     )
 
 
@@ -231,30 +234,22 @@ def backup_dati_esegui():
     return redirect(url_for('impostazioni.backup', _anchor='backup-dati'))
 
 
-@bp.route('/sistema/aggiorna-codice', methods=['POST'])
+@bp.route('/sistema/riavvia', methods=['POST'])
 @login_richiesto
 @admin_richiesto
-def aggiorna_codice_route():
-    ok, msg = aggiorna_codice()
-    flash(msg, 'success' if ok else 'danger')
-    return redirect(url_for('impostazioni.backup', _anchor='aggiorna-codice'))
+def riavvia():
+    if riavvia_app():
+        flash("Riavvio in corso: l'app torna disponibile tra pochi secondi.", 'warning')
+    else:
+        flash('Il riavvio da qui funziona solo se l\'app è stata avviata con avvia.py.', 'danger')
+    return redirect(url_for('impostazioni.backup', _anchor='riavvio'))
 
 
-@bp.route('/sistema/riavvia-servizio', methods=['POST'])
+@bp.route('/accesso-esterno')
 @login_richiesto
 @admin_richiesto
-def riavvia_servizio_route():
-    riavvia_servizio()
-    flash('Riavvio del servizio ManageYuHome in corso: la pagina potrebbe risultare '
-          'irraggiungibile per qualche secondo.', 'warning')
-    return redirect(url_for('impostazioni.backup', _anchor='riavvio-servizio'))
-
-
-@bp.route('/sistema/riavvia-raspberry', methods=['POST'])
-@login_richiesto
-@admin_richiesto
-def riavvia_raspberry_route():
-    riavvia_raspberry()
-    flash('Riavvio della Raspberry Pi in corso: il sistema tornerà disponibile tra circa '
-          'un minuto.', 'warning')
-    return redirect(url_for('impostazioni.backup', _anchor='riavvio-raspberry'))
+def accesso_esterno():
+    """Suggerimenti per usare l'app fuori casa: ogni connessione è diversa,
+    quindi l'app non configura nulla da sola."""
+    avvio = leggi_avvio()
+    return render_template('accesso_esterno.html', porta=avvio['porta'], indirizzi=indirizzi(avvio))

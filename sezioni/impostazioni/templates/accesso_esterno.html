@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Usarla da fuori casa — {{ nome_casa }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1 class="page-title">🌍 Usarla da fuori casa</h1></div>
+
+<div class="card">
+  <p>In casa l'app si apre da {% for i in indirizzi %}<strong>{{ i }}</strong>{% if not loop.last %} e {% endif %}{% endfor %}.</p>
+  <p style="margin-top:.6rem">Per usarla da fuori ci sono più strade. Dipendono dalla tua connessione, dal router e dal gestore,
+     quindi ManageYuHome non configura nulla da sola: qui trovi solo suggerimenti.</p>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">1. Rete privata (consigliata)</div></div>
+  <p>Una VPN collega i tuoi dispositivi come se fossero in casa: nessun altro può raggiungere l'app e non serve
+     toccare il router. Due possibilità:</p>
+  <ul style="margin:.5rem 0 0 1.2rem;line-height:1.6">
+    <li><strong>La VPN del router</strong>, se ce l'ha: di solito si attiva dalle sue impostazioni.</li>
+    <li><strong>Tailscale</strong>, da installare su questo computer e sui telefoni. Con
+      <a href="https://tailscale.com/docs/features/tailscale-serve" target="_blank" rel="noopener">Tailscale Serve</a>
+      ottieni anche un indirizzo HTTPS: <code>tailscale serve --bg {{ porta }}</code></li>
+  </ul>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">2. Tunnel con un dominio tuo</div></div>
+  <p><a href="https://developers.cloudflare.com/tunnel/" target="_blank" rel="noopener">Cloudflare Tunnel</a>
+     pubblica l'app su un tuo dominio senza aprire porte. Funziona anche se il gestore non ti dà un indirizzo
+     IP pubblico. Come servizio da pubblicare indica <code>http://localhost:{{ porta }}</code>. L'app diventa
+     raggiungibile da chiunque conosca l'indirizzo e il traffico passa dai server di Cloudflare.</p>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">3. Porta aperta sul router</div></div>
+  <p>Serve un IP pubblico, un nome di dominio (anche dinamico) e un programma che aggiunga HTTPS, come
+     <a href="https://caddyserver.com/docs/quick-starts/reverse-proxy" target="_blank" rel="noopener">Caddy</a>,
+     installato su questo stesso computer e diretto a <code>localhost:{{ porta }}</code>.
+     È la strada che richiede più attenzione: aggiorna spesso il sistema.</p>
+</div>
+
+<div class="card" style="border:1.5px solid var(--rosso)">
+  <div class="card-header"><div class="card-title">Prima di aprirla a Internet</div></div>
+  <ul style="margin:0 0 0 1.2rem;line-height:1.6">
+    <li>Non aprire mai la porta {{ porta }} direttamente sul router: senza HTTPS le password viaggiano in chiaro.</li>
+    <li>Usa password lunghe e attiva la verifica in due passaggi per tutti.</li>
+    <li>Controlla che i backup funzionino.</li>
+    <li>Scrivi l'indirizzo scelto in <a href="{{ url_for('impostazioni.index') }}">Impostazioni</a>, alla voce
+        Indirizzo pubblico: serve per i link nelle email e per le passkey.</li>
+  </ul>
+</div>
+{% endblock %}

@@ -21,7 +21,7 @@ def login():
     if 'utente_id' in session:
         return redirect(url_for('home.index'))
     if request.method == 'POST':
-        ip = request.headers.get('X-Real-IP') or request.remote_addr
+        ip = request.remote_addr
         if ip_bloccato(ip):
             flash('Troppi tentativi falliti. Riprova tra qualche minuto.', 'danger')
             return render_template('login.html'), 429
@@ -63,11 +63,11 @@ def _imposta_cookie_fidato(risposta, valore):
     risposta.set_cookie(totp.NOME_COOKIE, valore,
                         max_age=totp.GIORNI_FIDATO * 86400, path='/auth',
                         httponly=True, samesite='Lax',
-                        secure=bool(current_app.config.get('SESSION_COOKIE_SECURE')))
+                        secure=request.is_secure)
 
 
 def _ip():
-    return request.headers.get('X-Real-IP') or request.remote_addr
+    return request.remote_addr
 
 
 # ── 2FA: secondo passo del login ──────────────────────────────────────────────

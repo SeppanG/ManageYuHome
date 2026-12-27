@@ -1,5 +1,5 @@
 # ============================================================
-#  IMPOSTAZIONI — Backup su Google Drive + riavvio sistema
+#  IMPOSTAZIONI — Backup su Google Drive + riavvio dell'app
 #
 #  Facoltativo: serve l'autorizzazione a Google Drive, da fare una volta
 #  con scripts/autorizza_drive.py. L'app vede SOLO i file che ha creato
@@ -10,16 +10,10 @@
 #   - 'sistema': copia completa dell'app (codice, database, chiavi,
 #     upload) esclusi .venv/__pycache__/.git — solo a mano.
 #   - 'dati':    solo i database (.db) e la cartella uploads/ —
-#     automatico (il cron giornaliero decide se è "dovuto" in base
+#     automatico (il controllo quotidiano decide se è "dovuto" in base
 #     alla frequenza scelta) e disponibile anche a mano.
-#
-#  Riavvio servizio/Raspberry: eseguiti via sudo (NOPASSWD, vedi
-#  raspberry/08_sudoers_gestione.sh) in un sotto-processo staccato con
-#  un piccolo ritardo, così la risposta HTTP fa in tempo a tornare al
-#  browser prima che il processo Flask stesso venga terminato.
 # ============================================================
 import os
-import subprocess
 import tempfile
 import threading
 import zipfile
@@ -50,13 +44,17 @@ _ESTENSIONI_ESCLUSE = {'.pyc'}
 
 # ── GOOGLE DRIVE ──────────────────────────────────────────────────────────
 
+def drive_collegato() -> bool:
+    return os.path.exists(DRIVE_TOKEN_FILE)
+
+
 def drive_service():
     """
     Costruisce il client Google Drive con il token.json creato da
     scripts/autorizza_drive.py. Solleva RuntimeError con
     un messaggio chiaro se l'autorizzazione non è (ancora) presente.
     """
-    if not os.path.exists(DRIVE_TOKEN_FILE):
+    if not drive_collegato():
         raise RuntimeError(
             "Nessuna autorizzazione Google Drive trovata. Esegui prima "
             "scripts/autorizza_drive.py (vedi README)."
@@ -227,15 +225,13 @@ def avvia_backup_dati_in_background():
     threading.Thread(target=esegui_backup_dati, daemon=True).start()
 
 
-# ── BACKUP AUTOMATICO (chiamato dal cron giornaliero) ──────────────────────
+# ── BACKUP AUTOMATICO (chiamato ogni giorno da pianificatore.py) ──────────────────────
 
 def backup_dati_dovuto() -> bool:
     """
     Vero se, in base alla frequenza scelta in Impostazioni → Backup e
-    sistema, è ora di rifare il backup dati automatico. La route cron
-    viene chiamata ogni giorno da crontab a orario fisso: è questa
-    funzione a decidere se è davvero il caso di eseguirlo, così cambiare
-    la frequenza dall'app non richiede mai di ritoccare il crontab.
+    sistema, è ora di rifare il backup dati automatico. Il controllo
+    avviene ogni giorno: è questa funzione a decidere se eseguirlo.
     """
     frequenza = get_impostazione('backup_auto_frequenza', 'settimana')
     giorni = FREQUENZE_GIORNI.get(frequenza, 7)
@@ -253,7 +249,7 @@ def backup_dati_dovuto() -> bool:
 
 def esegui_backup_dati_se_dovuto() -> dict:
     """
-    Usata SOLO dal cron: se il backup automatico fallisce, avvisa gli admin
+    Usata solo dal pianificatore: se il backup automatico fallisce, avvisa gli admin
     via email (i backup lanciati a mano mostrano già l'errore a video).
     """
     if not backup_dati_dovuto():
@@ -265,53 +261,13 @@ def esegui_backup_dati_se_dovuto() -> dict:
     return {'eseguito': True, 'ok': ok, 'messaggio': msg}
 
 
-# ── RIAVVIO SERVIZIO / RASPBERRY ────────────────────────────────────────────
+# ── RIAVVIO DELL'APP ────────────────────────────────────────────────────────
 
-def aggiorna_codice() -> tuple[bool, str]:
-    """
-    Scarica gli ultimi commit dal repository GitHub (git pull) e
-    riavvia il servizio. L'app deve essere stata installata con git clone.
-    Database, upload e credenziali non sono tracciati da git (.gitignore)
-    quindi "git pull" non li tocca mai.
-    """
-    try:
-        risultato = subprocess.run(
-            ['git', 'pull', '--ff-only', 'origin', 'main'],
-            cwd=BASE_DIR, capture_output=True, text=True, timeout=60
-        )
-        output = ((risultato.stdout or '') + (risultato.stderr or '')).strip()
-        if risultato.returncode != 0:
-            return False, f'git pull fallito: {output[:500]}'
-
-        gia_aggiornato = 'Already up to date' in output or 'Already up-to-date' in output
-        riavvia_servizio()
-        if gia_aggiornato:
-            return True, 'Nessun aggiornamento da scaricare (codice già allineato). Servizio riavviato comunque.'
-        return True, f'Codice aggiornato, riavvio in corso. {output[-400:]}'
-    except subprocess.TimeoutExpired:
-        return False, 'git pull scaduto per timeout (60s) — controlla la connessione internet.'
-    except FileNotFoundError:
-        return False, 'git non è installato.'
-    except Exception as e:
-        return False, f'Errore: {e}'
-
-
-def riavvia_servizio():
-    """
-    Riavvia il servizio systemd 'manageyuhome'. Lanciato in un processo
-    staccato con un piccolo ritardo (sleep 2) così la risposta HTTP fa in
-    tempo a tornare al browser prima che gunicorn venga terminato.
-    Richiede la regola sudoers NOPASSWD (raspberry/08_sudoers_gestione.sh).
-    """
-    subprocess.Popen(
-        ['bash', '-c', 'sleep 2 && sudo systemctl restart manageyuhome'],
-        start_new_session=True
-    )
-
-
-def riavvia_raspberry():
-    """Riavvia l'intera Raspberry Pi. Stessa logica di riavvia_servizio()."""
-    subprocess.Popen(
-        ['bash', '-c', 'sleep 2 && sudo systemctl reboot'],
-        start_new_session=True
-    )
+def riavvia_app() -> bool:
+    """Chiude il server dopo un secondo, così la risposta arriva al browser:
+    il custode (avvia.py) lo fa ripartire subito."""
+    if os.environ.get('MANAGEYUHOME_CUSTODE') != '1':
+        return False
+    from avvia import USCITA_RIAVVIA
+    threading.Timer(1, os._exit, (USCITA_RIAVVIA,)).start()
+    return True

@@ -7,7 +7,7 @@
 #
 #  L'email rispetta la fascia oraria configurata (Impostazioni →
 #  Email): se l'errore avviene di notte (es. backup delle 03:00)
-#  viene messa in coda e arriva col cron del mattino.
+#  viene messa in coda e parte col giro automatico del mattino.
 #  Se a fallire è proprio l'invio email (SMTP), l'avviso non può
 #  partire: resta comunque scritto nel log del servizio.
 # ============================================================
@@ -63,7 +63,7 @@ def notifica_errore_automatico(funzione: str, errori: list[str] | str,
     funzione: nome leggibile (es. 'Backup automatico dati')
     errori:   messaggio o lista di messaggi di errore
     pagina:   endpoint della pagina da linkare nell'email
-    Non solleva mai eccezioni: un avviso fallito non deve bloccare il cron.
+    Non solleva mai eccezioni: un avviso fallito non deve bloccare il giro automatico.
     """
     try:
         if isinstance(errori, str):

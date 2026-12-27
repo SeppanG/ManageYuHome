@@ -1,6 +1,6 @@
-import secrets
+import re
+import sqlite3
 import bcrypt
-from datetime import datetime, timedelta
 from functools import wraps
 from flask import session, redirect, url_for, flash, g
 from database.db import get_db
@@ -126,31 +126,47 @@ def admin_richiesto(f):
 
 # ── GESTIONE UTENTI (per admin) ──────────────────────────────────────────────
 
-def crea_utente(username, password, nome, ruolo='membro', email=None, telefono=None):
-    import re
-    if not username or not nome:
-        return False, 'Nome e username sono obbligatori.'
-    if len(password) < LUNGHEZZA_MINIMA_PASSWORD:
-        return False, f'La password deve avere almeno {LUNGHEZZA_MINIMA_PASSWORD} caratteri.'
-    if ruolo not in ('admin', 'membro', 'ospite'):
-        return False, 'Ruolo non valido.'
+RUOLI = ('admin', 'membro', 'ospite')
+
+
+def errore_utente(u: dict) -> str | None:
+    """Controlla i dati di un nuovo utente. Restituisce l'errore, se c'è."""
+    if not u['username'] or not u['nome']:
+        return 'Nome e username sono obbligatori.'
+    if len(u['password']) < LUNGHEZZA_MINIMA_PASSWORD:
+        return f'La password deve avere almeno {LUNGHEZZA_MINIMA_PASSWORD} caratteri.'
+    if u['ruolo'] not in RUOLI:
+        return 'Ruolo non valido.'
+    if u.get('email') and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', u['email']):
+        return 'Indirizzo email non valido.'
+    return None
+
+
+def crea_utenti(nuovi: list) -> str | None:
+    """Crea tutti gli utenti indicati oppure nessuno. Restituisce l'errore, se c'è."""
+    for u in nuovi:
+        errore = errore_utente(u)
+        if errore:
+            return f"{u['nome'] or 'Nuovo utente'}: {errore}" if len(nuovi) > 1 else errore
+    righe = [(u['username'], hash_password(u['password']), u['nome'], u['ruolo'],
+              u.get('email') or f"{u['username']}@provvisoria.invalid", u.get('telefono') or None)
+             for u in nuovi]
     conn = get_db()
-    # Validazione email se fornita
-    if email and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
-        return False, 'Indirizzo email non valido.'
-    if not email:
-        email = f"{username}@provvisoria.invalid"  # placeholder fittizio
     try:
-        conn.execute(
-            "INSERT INTO utenti (username, password, nome, ruolo, email, telefono) VALUES (?, ?, ?, ?, ?, ?)",
-            (username, hash_password(password), nome, ruolo, email, telefono or None)
-        )
-        conn.commit()
-        return True, "Utente creato con successo."
-    except Exception as e:
-        return False, f"Errore: {e}"
+        with conn:      # annulla tutto in caso di errore
+            conn.executemany('INSERT INTO utenti (username, password, nome, ruolo, email, telefono) '
+                             'VALUES (?, ?, ?, ?, ?, ?)', righe)
+    except sqlite3.IntegrityError:
+        return 'Username già usato: ogni persona deve averne uno diverso.'
     finally:
         conn.close()
+    return None
+
+
+def crea_utente(username, password, nome, ruolo='membro', email=None, telefono=None):
+    errore = crea_utenti([dict(username=username, password=password, nome=nome, ruolo=ruolo,
+                               email=email, telefono=telefono)])
+    return (False, errore) if errore else (True, 'Utente creato con successo.')
 
 def lista_utenti():
     conn = get_db()

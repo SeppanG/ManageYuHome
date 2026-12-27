@@ -11,10 +11,16 @@
   <a href="#backup-sistema" class="btn btn-sm btn-secondary">📦 Backup sistema</a>
   <a href="#backup-dati" class="btn btn-sm btn-secondary">🔄 Backup dati</a>
   <a href="#storico-backup" class="btn btn-sm btn-secondary">🧾 Storico</a>
-  <a href="#aggiorna-codice" class="btn btn-sm btn-secondary">⬇️ Aggiornamento</a>
-  <a href="#riavvio-servizio" class="btn btn-sm btn-secondary">🔁 Riavvio servizio</a>
-  <a href="#riavvio-raspberry" class="btn btn-sm btn-secondary">⚠️ Riavvio Raspberry</a>
+  <a href="#aggiornamento" class="btn btn-sm btn-secondary">⬇️ Aggiornamento</a>
+  <a href="#riavvio" class="btn btn-sm btn-secondary">🔁 Riavvio</a>
 </div>
+
+{% if not drive %}
+<div class="card" style="border:1.5px solid var(--arancione,#e67e22)">
+  Google Drive non è ancora collegato, quindi i backup qui sotto non possono partire. La guida è nel README,
+  alla voce Backup. In alternativa copia ogni tanto la cartella <code>{{ cartella }}</code> su un altro disco.
+</div>
+{% endif %}
 
 <!-- BACKUP SISTEMA (manuale) -->
 <div class="card salto-sezione" id="backup-sistema">
@@ -34,8 +40,8 @@
   <div class="card-header"><div class="card-title">🔄 Backup automatico dei dati</div></div>
   <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
     Solo database e documenti (foto/scansioni caricate) su Google Drive, nella cartella
-    <strong>ManageYuHome backup › Dati</strong>. Gira da solo ogni giorno di notte e decide se è
-    il momento in base alla frequenza scelta qui sotto.
+    <strong>ManageYuHome backup › Dati</strong>. Parte da solo
+    con la frequenza scelta qui sotto.
   </div>
 
   <form method="post" style="margin-bottom:.75rem">
@@ -98,42 +104,25 @@
   {% endif %}
 </div>
 
-<!-- AGGIORNA CODICE -->
-<div class="card salto-sezione" id="aggiorna-codice">
-  <div class="card-header"><div class="card-title">🔄 Aggiorna codice</div></div>
-  <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
-    Scarica l'ultima versione del codice dal repository e riavvia il servizio in automatico.
-    Non tocca mai database, documenti caricati o credenziali.
+<!-- AGGIORNAMENTO -->
+<div class="card salto-sezione" id="aggiornamento">
+  <div class="card-header"><div class="card-title">⬇️ Aggiornamento</div></div>
+  <div class="text-muted" style="font-size:.88rem">
+    Scarica la nuova versione e apri l'installatore come la prima volta: aggiorna il programma
+    e lascia al loro posto dati, documenti e impostazioni.
+    <br>L'app e i suoi dati si trovano in <code>{{ cartella }}</code>.
   </div>
-  <form method="post" action="{{ url_for('impostazioni.aggiorna_codice_route') }}"
-        onsubmit="return confirm('Scaricare l\'ultima versione del codice e riavviare il servizio?');">
-    <button type="submit" class="btn btn-primary">🔄 Aggiorna codice e riavvia</button>
-  </form>
 </div>
 
-<!-- RIAVVIO SERVIZIO -->
-<div class="card salto-sezione" id="riavvio-servizio">
-  <div class="card-header"><div class="card-title">🔁 Riavvio servizio ManageYuHome</div></div>
+<!-- RIAVVIO -->
+<div class="card salto-sezione" id="riavvio">
+  <div class="card-header"><div class="card-title">🔁 Riavvio dell'app</div></div>
   <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
-    Riavvia solo l'app (necessario dopo un aggiornamento di template/CSS/JS). L'app torna
-    disponibile dopo pochi secondi.
+    Utile se qualcosa non risponde. L'app torna disponibile dopo pochi secondi.
   </div>
-  <form method="post" action="{{ url_for('impostazioni.riavvia_servizio_route') }}"
-        onsubmit="return confirm('Riavviare il servizio ManageYuHome? L\\'app sarà irraggiungibile per qualche secondo.');">
-    <button type="submit" class="btn btn-warning">🔁 Riavvia servizio</button>
-  </form>
-</div>
-
-<!-- RIAVVIO RASPBERRY -->
-<div class="card salto-sezione" id="riavvio-raspberry" style="border:1.5px solid var(--rosso)">
-  <div class="card-header"><div class="card-title">⚠️ Riavvio Raspberry Pi</div></div>
-  <div class="text-muted" style="font-size:.88rem;margin-bottom:.75rem">
-    Riavvia <strong>l'intera Raspberry Pi</strong> (non solo l'app): tutti i servizi che gira
-    (non solo ManageYuHome) saranno interrotti per circa un minuto.
-  </div>
-  <form method="post" action="{{ url_for('impostazioni.riavvia_raspberry_route') }}"
-        onsubmit="return confirm('Sei sicuro di voler riavviare l\\'intera Raspberry Pi? Tutti i servizi (non solo ManageYuHome) saranno interrotti per circa un minuto.');">
-    <button type="submit" class="btn btn-danger">⚠️ Riavvia Raspberry Pi</button>
+  <form method="post" action="{{ url_for('impostazioni.riavvia') }}"
+        onsubmit="return confirm('Riavviare l\'app? Sarà irraggiungibile per qualche secondo.');">
+    <button type="submit" class="btn btn-warning">🔁 Riavvia l'app</button>
   </form>
 </div>
 

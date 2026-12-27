@@ -101,7 +101,7 @@ def invia_promemoria_documenti() -> list[dict]:
     Controlla tutti i documenti con scadenza e invia un promemoria quando lo
     stato entra in 'urgente' o 'vicina' (stesse soglie configurate in
     Impostazioni → Preavviso documenti). Rispetta la fascia oraria.
-    Usata dal cron, insieme ai promemoria di bacheca e scadenze.
+    Usata dal pianificatore, insieme ai promemoria di bacheca e scadenze.
     """
     from .logica import stato_documento
     from .modelli import Documento

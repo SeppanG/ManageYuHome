@@ -1,70 +1,215 @@
 {% extends 'base.html' %}
 {% block title %}Benvenuto — ManageYuHome{% endblock %}
+
+{% macro persona(p) %}
+<div class="familiare" style="border:1px solid var(--bordo);border-radius:9px;padding:.8rem;margin-bottom:.75rem">
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label">Nome *
+        <input class="form-control" type="text" name="familiare_nome" value="{{ p.nome }}" required></label>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Username *
+        <input class="form-control" type="text" name="familiare_username" value="{{ p.username }}"
+               autocapitalize="none" autocomplete="off" required></label>
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label">Password *
+        <input class="form-control" type="password" name="familiare_password" minlength="{{ min_password }}"
+               autocomplete="new-password" required></label>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Ruolo
+        <select class="form-control" name="familiare_ruolo">
+          {% for valore, testo in [('membro', 'Membro'), ('admin', 'Amministratore'), ('ospite', 'Ospite')] %}
+          <option value="{{ valore }}" {% if p.ruolo == valore %}selected{% endif %}>{{ testo }}</option>
+          {% endfor %}
+        </select></label>
+    </div>
+  </div>
+  <div class="form-group">
+    <label class="form-label">Email (facoltativa)
+      <input class="form-control" type="email" name="familiare_email" value="{{ p.email }}"></label>
+  </div>
+  <button type="button" class="btn btn-sm btn-secondary togli">Togli questa persona</button>
+</div>
+{% endmacro %}
+
 {% block content %}
 <div style="width:100%;max-width:560px;margin:0 auto">
   <div class="card">
     <div style="text-align:center;margin-bottom:1rem">
       <div class="login-logo">🏠</div>
       <div class="login-title">Benvenuto in ManageYuHome</div>
-      <div class="text-muted">Pochi dati e la tua casa è pronta.</div>
+      <div class="text-muted" id="avanzamento">Pochi dati e la tua casa è pronta.</div>
     </div>
 
-    <form method="post" autocomplete="off">
-      <h2 class="impostazioni-gruppo-titolo">La tua casa</h2>
-      <div class="form-group">
-        <label class="form-label" for="nome_casa">Nome da mostrare nell'app</label>
-        <input class="form-control" type="text" id="nome_casa" name="nome_casa" maxlength="60"
-               value="{{ dati.get('nome_casa', '') }}" placeholder="es. Casa Rossi">
-      </div>
+    <form method="post" action="{{ url_for('primo_avvio.benvenuto') }}" id="configurazione" data-passo="{{ passo }}">
+      <section class="passo">
+        <h2 class="impostazioni-gruppo-titolo">La tua casa</h2>
+        <div class="form-group">
+          <label class="form-label" for="nome_casa">Nome da mostrare nell'app</label>
+          <input class="form-control" type="text" id="nome_casa" name="nome_casa" maxlength="60"
+                 value="{{ dati.get('nome_casa', '') }}" placeholder="es. Casa Rossi">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="codice">Codice di configurazione *</label>
+          <input class="form-control" type="text" id="codice" name="codice" autocapitalize="none" autocomplete="off"
+                 value="{{ codice }}" required>
+          <div class="text-muted" style="font-size:.78rem">
+            Lo mostra l'installatore alla fine e si trova nel file <code>{{ file_codice }}</code>:
+            dimostra che sei tu ad aver installato l'app.
+          </div>
+        </div>
+      </section>
 
-      <h2 class="impostazioni-gruppo-titolo">Amministratore</h2>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label" for="nome">Il tuo nome *</label>
-          <input class="form-control" type="text" id="nome" name="nome" value="{{ dati.get('nome', '') }}" required>
+      <section class="passo">
+        <h2 class="impostazioni-gruppo-titolo">Amministratore</h2>
+        <div class="text-muted" style="font-size:.85rem;margin-bottom:.6rem">
+          Sei tu: potrai gestire utenti, moduli e impostazioni.
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="nome">Il tuo nome *</label>
+            <input class="form-control" type="text" id="nome" name="nome" value="{{ dati.get('nome', '') }}" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="username">Username *</label>
+            <input class="form-control" type="text" id="username" name="username" autocomplete="username"
+                   autocapitalize="none" value="{{ dati.get('username', '') }}" required>
+          </div>
         </div>
         <div class="form-group">
-          <label class="form-label" for="username">Username *</label>
-          <input class="form-control" type="text" id="username" name="username" autocomplete="username"
-                 autocapitalize="none" value="{{ dati.get('username', '') }}" required>
+          <label class="form-label" for="email">Email (facoltativa, per i promemoria)</label>
+          <input class="form-control" type="email" id="email" name="email" value="{{ dati.get('email', '') }}">
         </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="email">Email (facoltativa, per i promemoria)</label>
-        <input class="form-control" type="email" id="email" name="email" value="{{ dati.get('email', '') }}">
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label" for="password">Password *</label>
-          <input class="form-control" type="password" id="password" name="password" autocomplete="new-password"
-                 minlength="{{ min_password }}" required>
-          <div class="text-muted" style="font-size:.78rem">Almeno {{ min_password }} caratteri</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="password">Password *</label>
+            <input class="form-control" type="password" id="password" name="password" autocomplete="new-password"
+                   minlength="{{ min_password }}" required>
+            <div class="text-muted" style="font-size:.78rem">Almeno {{ min_password }} caratteri</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="conferma">Ripeti la password *</label>
+            <input class="form-control" type="password" id="conferma" name="conferma" autocomplete="new-password"
+                   minlength="{{ min_password }}" required>
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label" for="conferma">Ripeti la password *</label>
-          <input class="form-control" type="password" id="conferma" name="conferma" autocomplete="new-password"
-                 minlength="{{ min_password }}" required>
-        </div>
-      </div>
+      </section>
 
-      <h2 class="impostazioni-gruppo-titolo">Moduli da usare</h2>
-      <div class="text-muted" style="font-size:.85rem;margin-bottom:.6rem">
-        Potrai accenderli o spegnerli quando vuoi da Impostazioni.
-      </div>
-      {% include '_scelta_moduli.html' %}
-
-      <h2 class="impostazioni-gruppo-titolo" style="margin-top:1.2rem">Conferma</h2>
-      <div class="form-group">
-        <label class="form-label" for="codice">Codice di configurazione *</label>
-        <input class="form-control" type="text" id="codice" name="codice" autocapitalize="none"
-               value="{{ dati.get('codice', '') }}" required>
-        <div class="text-muted" style="font-size:.78rem">
-          Lo trovi nel terminale in cui hai avviato l'app o nel file <code>{{ file_codice }}</code>:
-          dimostra che sei tu ad averla installata.
+      <section class="passo">
+        <h2 class="impostazioni-gruppo-titolo">Altre persone</h2>
+        <div class="text-muted" style="font-size:.85rem;margin-bottom:.6rem">
+          Facoltativo: puoi aggiungerle anche dopo, da Gestione utenti. Ognuno potrà cambiare la propria password.
         </div>
+        <div id="familiari">{% for p in familiari %}{{ persona(p) }}{% endfor %}</div>
+        <template id="nuova-persona">{{ persona({'ruolo': 'membro'}) }}</template>
+        <button type="button" class="btn btn-outline btn-block" id="aggiungi">Aggiungi una persona</button>
+      </section>
+
+      <section class="passo">
+        <h2 class="impostazioni-gruppo-titolo">Moduli da usare</h2>
+        <div class="text-muted" style="font-size:.85rem;margin-bottom:.6rem">
+          Potrai accenderli o spegnerli quando vuoi da Impostazioni.
+        </div>
+        {% include '_scelta_moduli.html' %}
+      </section>
+
+      <section class="passo">
+        <h2 class="impostazioni-gruppo-titolo">Email per i promemoria</h2>
+        <div class="text-muted" style="font-size:.85rem;margin-bottom:.6rem">
+          Facoltativo: puoi configurarla anche dopo, da Impostazioni. È l'account da cui l'app invia i promemoria.
+          Con Gmail serve una <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">password
+          per le app</a>, non quella dell'account.
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="smtp_mittente">Indirizzo mittente</label>
+            <input class="form-control" type="email" id="smtp_mittente" name="smtp_mittente"
+                   value="{{ dati.get('smtp_mittente', '') }}">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="smtp_password">Password per le app</label>
+            <input class="form-control" type="password" id="smtp_password" name="smtp_password" autocomplete="new-password">
+          </div>
+        </div>
+        <details style="margin-bottom:.9rem">
+          <summary style="cursor:pointer">Non uso Gmail</summary>
+          <div class="form-row" style="margin-top:.6rem">
+            <div class="form-group">
+              <label class="form-label" for="smtp_host">Server SMTP</label>
+              <input class="form-control" type="text" id="smtp_host" name="smtp_host" autocapitalize="none"
+                     value="{{ dati.get('smtp_host', 'smtp.gmail.com') }}">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="smtp_porta">Porta</label>
+              <input class="form-control" type="text" inputmode="numeric" id="smtp_porta" name="smtp_porta"
+                     value="{{ dati.get('smtp_porta', '587') }}">
+            </div>
+          </div>
+          <label><input type="checkbox" name="smtp_tls" value="1" {% if not dati or dati.get('smtp_tls') %}checked{% endif %}>
+            Usa STARTTLS (di solito con la porta 587)</label>
+        </details>
+      </section>
+
+      <div style="display:flex;gap:.6rem;margin-top:1.2rem">
+        <button type="button" class="btn btn-secondary" id="indietro" hidden>Indietro</button>
+        <button type="submit" class="btn btn-primary" id="avanti" style="flex:1">Inizia</button>
       </div>
-      <button type="submit" class="btn btn-primary btn-block">Inizia</button>
     </form>
   </div>
 </div>
+
+<script>
+// Un passo alla volta. Senza JavaScript la pagina mostra tutto insieme.
+(function () {
+  const form = document.getElementById('configurazione');
+  const passi = [...form.querySelectorAll('.passo')];
+  const indietro = document.getElementById('indietro'), avanti = document.getElementById('avanti');
+  const conferma = document.getElementById('conferma'), password = document.getElementById('password');
+  let attuale;
+
+  function mostra(n) {
+    attuale = n;
+    passi.forEach((p, i) => { p.hidden = i !== n; });
+    indietro.hidden = n === 0;
+    avanti.textContent = n === passi.length - 1 ? 'Inizia' : 'Avanti';
+    document.getElementById('avanzamento').textContent = `Passo ${n + 1} di ${passi.length}`;
+  }
+  function errore(passo) {
+    conferma.setCustomValidity(conferma.value === password.value ? '' : 'Le due password non coincidono.');
+    return passo.querySelector(':invalid');
+  }
+
+  form.noValidate = true;
+  form.addEventListener('submit', evento => {
+    const ultimo = attuale === passi.length - 1;
+    const daControllare = ultimo ? passi : [passi[attuale]];
+    const sbagliato = daControllare.findIndex(errore);
+    if (sbagliato >= 0) {
+      evento.preventDefault();
+      if (ultimo) mostra(sbagliato);
+      errore(passi[attuale]).reportValidity();
+    } else if (!ultimo) {
+      evento.preventDefault();
+      mostra(attuale + 1);
+      window.scrollTo(0, 0);
+    }
+  });
+  indietro.addEventListener('click', () => mostra(attuale - 1));
+
+  document.getElementById('aggiungi').addEventListener('click', () => {
+    const elenco = document.getElementById('familiari');
+    elenco.append(document.getElementById('nuova-persona').content.cloneNode(true));
+    elenco.lastElementChild.querySelector('input').focus();
+  });
+  form.addEventListener('click', evento => {
+    if (evento.target.matches('.togli')) evento.target.closest('.familiare').remove();
+  });
+  mostra(Number(form.dataset.passo));
+})();
+</script>
 {% endblock %}

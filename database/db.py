@@ -275,7 +275,7 @@ def migra_backup_log():
     """
     Crea la tabella backup_log: storico dei backup (sistema/dati) verso
     Google Drive, sia manuali (pulsanti in Impostazioni → Backup e
-    sistema) sia automatici (cron giornaliero /cron/backup, che decide
+    sistema) sia automatici (pianificatore.py, che decide
     da solo se è dovuto in base alla frequenza scelta).
     """
     conn = get_db()

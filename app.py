@@ -16,17 +16,23 @@
 import os
 from datetime import timedelta, date
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask.sessions import SecureCookieSessionInterface
 
 
-def create_app(env=None):
-    if env is None:
-        env = os.environ.get('FLASK_ENV', 'development')
+class SessioneSicura(SecureCookieSessionInterface):
+    """Il cookie di sessione viaggia solo su HTTPS quando l'app è aperta in
+    HTTPS; nella rete di casa, senza HTTPS, l'accesso deve funzionare lo stesso."""
+    def get_cookie_secure(self, app):
+        return request.is_secure
 
+
+def create_app():
     app = Flask(__name__, template_folder='templates')
 
     # ── CONFIGURAZIONE ────────────────────────────────────────
-    from config import config
-    app.config.from_object(config[env])
+    from config import Config
+    app.config.from_object(Config)
+    app.session_interface = SessioneSicura()
     app.permanent_session_lifetime = timedelta(hours=8)
 
     # Database dei moduli
@@ -91,16 +97,11 @@ def create_app(env=None):
     from sezioni.auth.primo_avvio         import bp as primo_avvio_bp, prepara_primo_avvio
     from sezioni.home.routes              import bp as home_bp
     from sezioni.impostazioni.routes      import bp as impostazioni_bp
-    from sezioni.impostazioni.cron        import bp_cron
 
-    for bp in (auth_bp, primo_avvio_bp, home_bp, impostazioni_bp, bp_cron):
+    for bp in (auth_bp, primo_avvio_bp, home_bp, impostazioni_bp):
         app.register_blueprint(bp)
     moduli.registra_blueprint(app)
     prepara_primo_avvio(app)
-
-    # Token delle attività automatiche, letto da raspberry/09_promemoria.sh
-    from config import leggi_o_genera_segreto
-    leggi_o_genera_segreto('cron.token', 24)
 
     # ── MODULI SPENTI: le loro pagine non sono raggiungibili ──
     @app.before_request
@@ -209,11 +210,3 @@ def create_app(env=None):
         return response
 
     return app
-
-
-if __name__ == '__main__':
-    # Avvio di prova: raggiungibile solo da questo computer. Il debugger di
-    # Flask permette di eseguire codice, quindi si attiva solo su richiesta
-    # (MANAGEYUHOME_DEBUG=1) e non va mai esposto in rete.
-    create_app().run(host='127.0.0.1', port=5001,
-                     debug=os.environ.get('MANAGEYUHOME_DEBUG') == '1')

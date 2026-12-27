@@ -39,26 +39,6 @@ class Config:
     # upload multipart. Da Werkzeug 3.1 in poi c'è un limite di default di
     # soli 500KB per i campi form "in memoria" (MAX_FORM_MEMORY_SIZE), che
     # basta a far scattare un 413 su una singola foto di un documento.
-    # Alzato a 12MB, coerente col client_max_body_size di nginx
-    # (nginx/manageyuhome.conf) davanti all'app.
+    # Alzato a 12MB: un eventuale proxy davanti all'app deve accettarne altrettanti.
     MAX_CONTENT_LENGTH = 12 * 1024 * 1024
     MAX_FORM_MEMORY_SIZE = 12 * 1024 * 1024
-    # Il cookie di sessione viaggia solo su HTTPS in produzione. Chi usa
-    # l'app solo nella rete di casa, senza HTTPS, può impostare la variabile
-    # d'ambiente MANAGEYUHOME_HTTP=1.
-    SESSION_COOKIE_SECURE = False
-
-
-class DevelopmentConfig(Config):
-    pass
-
-
-class ProductionConfig(Config):
-    SESSION_COOKIE_SECURE = os.environ.get('MANAGEYUHOME_HTTP') != '1'
-
-
-config = {
-    'development': DevelopmentConfig,
-    'production': ProductionConfig,
-    'default': DevelopmentConfig
-}

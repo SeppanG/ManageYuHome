@@ -19,10 +19,8 @@ def url_app(endpoint: str, **kwargs) -> str:
     link delle email (es. link alla scadenza, alla bacheca...).
     Usa il dominio configurato in Impostazioni e costruisce l'URL legando
     direttamente l'url_map (invece di affidarsi a url_for/request.host_url):
-    le email vengono spesso generate dal cron, che gira su localhost, quindi
-    l'host della richiesta interna non corrisponde al dominio pubblico https
-    con cui l'utente apre l'app dal browser — e questo approccio funziona
-    anche fuori da un contesto di richiesta attivo.
+    le email vengono spesso generate dal pianificatore, fuori da una
+    richiesta, quindi non c'è un host da cui ricavare l'indirizzo.
     """
     from flask import current_app
     dominio = dominio_app()
@@ -84,7 +82,7 @@ def invia_email(destinatari: list[str], oggetto: str, corpo_html: str,
     Invia un'email a una lista di destinatari.
     Se rispetta_fascia=True (default) e l'ora corrente è fuori dalla
     fascia configurata, mette l'email in coda e ritorna (True, 'accodata').
-    Il cron mattutino svuota la coda.
+    Il giro automatico del mattino svuota la coda.
 
     allegato: tupla opzionale (bytes_file, nome_file) — es. per allegare un
     PDF. La coda email non supporta allegati: se presente, l'invio è sempre
@@ -193,7 +191,7 @@ def lista_coda_email(limite: int = 50) -> list[dict]:
 def svuota_coda_email() -> list[dict]:
     """
     Invia tutte le email in attesa nella coda.
-    Chiamata dal cron mattutino dopo aver già verificato la fascia oraria.
+    Chiamata dal giro automatico del mattino dopo aver già verificato la fascia oraria.
     """
     import json
     from database.db import get_db

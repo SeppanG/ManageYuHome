@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Tutto pronto — ManageYuHome{% endblock %}
+{% block content %}
+<div style="width:100%;max-width:560px;margin:0 auto">
+  <div class="card">
+    <div style="text-align:center;margin-bottom:1rem">
+      <div class="login-logo">🎉</div>
+      <div class="login-title">Tutto pronto!</div>
+    </div>
+    {% if indirizzi | length > 1 %}
+    <p>Dagli altri telefoni e computer collegati alla rete di casa apri:</p>
+    <p style="text-align:center;font-size:1.1rem;font-weight:700;margin:.6rem 0">{{ indirizzi[1] }}</p>
+    {% else %}
+    <p>L'app si apre solo da questo computer. Per usarla anche dal telefono, esegui di nuovo
+       l'installatore e scegli di aprirla alla rete di casa.</p>
+    {% endif %}
+    <p class="text-muted" style="margin:.6rem 0 1rem">Per usarla anche fuori casa trovi i suggerimenti in Impostazioni, alla voce
+       "Come usarla da fuori casa".</p>
+    <a class="btn btn-primary btn-block" href="{{ url_for('auth.login') }}">Accedi</a>
+  </div>
+</div>
+{% endblock %}

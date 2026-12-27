@@ -563,7 +563,7 @@ def a4_scarica(id):
 def ocr():
     """
     Legge il testo da fronte e retro del documento con Tesseract OCR,
-    eseguito interamente in locale sul Raspberry — nessun servizio esterno
+    eseguito interamente in locale su questo computer — nessun servizio esterno
     coinvolto — unendo quanto riconosciuto sui due lati e provando a
     riconoscere titolare/numero/date in base al tipo di documento
     selezionato nel form. Risposta JSON:
@@ -582,8 +582,8 @@ def ocr():
     if not ocr_modulo.disponibile():
         return jsonify({
             'ok': False,
-            'errore': "OCR non disponibile su questo Raspberry: occorre installare "
-                      "il pacchetto di sistema 'tesseract-ocr' (vedi aggiornamento_raspberry.txt)."
+            'errore': "Lettura automatica non disponibile: su questo computer manca "
+                      "il programma Tesseract (vedi README)."
         })
 
     dati = request.get_json(silent=True) or {}

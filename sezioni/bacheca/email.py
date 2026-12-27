@@ -208,7 +208,7 @@ def notifica_nuovo_messaggio(autore_nome, autore_id, testo, priorita,
 
 def invia_promemoria_scadenze():
     """
-    Da chiamare giornalmente (via cron o scheduler).
+    Da chiamare giornalmente (lo fa il pianificatore).
     Invia:
       1. Reminder 'anticipo': N giorni prima di scade_il (se giorni_anticipo impostato)
       2. Reminder 'scadenza': il giorno stesso di scade_il

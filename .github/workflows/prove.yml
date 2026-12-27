@@ -1,0 +1,35 @@
+name: Prove
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: ubuntu-latest
+            installatore: bash installa-linux.sh
+          - sistema: macos-latest
+            installatore: bash installa-mac.command
+          - sistema: windows-latest
+            installatore: cmd /c installa-windows.bat
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q -r requirements.txt pytest
+      - run: python -m pytest -q tests
+      - name: Installazione, riavvio, aggiornamento e disinstallazione
+        run: python tests/prova_installazione.py ${{ matrix.installatore }}

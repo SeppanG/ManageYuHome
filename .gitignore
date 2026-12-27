@@ -2,6 +2,9 @@
 database/*
 !database/*.py
 uploads/
+avvio.json
+ferma
+.file_installati.json
 logs/
 credenziali/
 *.db

@@ -1,7 +1,7 @@
 # ============================================================
 #  SEZIONE DOCUMENTI — Lettura automatica dati (OCR locale)
 #  Legge il testo dalla foto del documento con Tesseract OCR, eseguito
-#  interamente sul Raspberry (nessun servizio esterno/cloud: tutta
+#  interamente su questo computer (nessun servizio esterno/cloud: tutta
 #  l'elaborazione avviene in locale). I campi riconosciuti vengono
 #  proposti nel form ma vanno sempre controllati prima del salvataggio:
 #  l'OCR su foto da telefono non è mai garantito al 100%.
@@ -15,10 +15,9 @@
 #     riconosciute tramite etichette tipiche ("Scad.", "Rilasciato il", …)
 #     o, in mancanza di etichette, per ordine cronologico.
 #
-#  Richiede sul Raspberry il pacchetto di sistema 'tesseract-ocr' (e,
-#  per una lettura migliore dei documenti italiani, 'tesseract-ocr-ita')
-#  — vedi aggiornamento_raspberry.txt per le istruzioni di installazione.
+#  Richiede il programma Tesseract, facoltativo (vedi README).
 # ============================================================
+import os
 import re
 import shutil
 from datetime import date
@@ -32,11 +31,23 @@ except ImportError:                                     # pragma: no cover
 LINGUE = 'ita+eng'
 
 
+# Dove si trova Tesseract quando non è nel PATH: su Windows l'installatore non
+# ce lo aggiunge, su macOS l'app avviata in automatico non vede Homebrew.
+PERCORSI_TESSERACT = [
+    os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'), 'Tesseract-OCR', 'tesseract.exe'),
+    '/opt/homebrew/bin/tesseract',
+    '/usr/local/bin/tesseract',
+]
+
+
 def disponibile() -> bool:
-    """True se il binario 'tesseract' è installato e richiamabile."""
+    """True se il programma 'tesseract' è installato e richiamabile."""
     if pytesseract is None:
         return False
-    return shutil.which('tesseract') is not None
+    trovato = shutil.which('tesseract') or next((p for p in PERCORSI_TESSERACT if os.path.exists(p)), None)
+    if trovato:
+        pytesseract.pytesseract.tesseract_cmd = trovato
+    return trovato is not None
 
 
 def _prepara_immagine(percorso: str):
@@ -58,8 +69,8 @@ def estrai_testo(percorso_immagine: str) -> str:
     """OCR completo dell'immagine: restituisce il testo grezzo riconosciuto."""
     if not disponibile():
         raise RuntimeError(
-            "OCR non disponibile: il pacchetto di sistema 'tesseract-ocr' "
-            "non risulta installato su questo Raspberry."
+            "Lettura automatica non disponibile: su questo computer "
+            "manca il programma Tesseract (vedi README)."
         )
     img = _prepara_immagine(percorso_immagine)
     try:

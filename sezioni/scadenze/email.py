@@ -121,7 +121,7 @@ def _corpo_email_scadenza(s, gg_rimasti: int, tipo: str) -> tuple[str, str]:
 def invia_promemoria_scadenze_modulo() -> list[dict]:
     """
     Invia promemoria per le scadenze attive.
-    Rispetta la fascia oraria. Usata dal cron.
+    Rispetta la fascia oraria. Usata dal pianificatore.
     """
     from .logica import scadenze_visibili
     from .modelli import Scadenza
