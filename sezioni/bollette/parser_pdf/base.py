@@ -2,8 +2,12 @@
 #  PARSER PDF BOLLETTE — Modulo base
 #  Architettura: ogni fornitore ha il suo parser in un file
 #  separato. Questo modulo riconosce il fornitore dal testo
-#  e instrada al parser corretto.
+#  e instrada al parser corretto. Per aggiungerne uno basta un nuovo
+#  file: la guida è nell'app, in Bollette → Importazione.
 # ============================================================
+import importlib
+import os
+import pkgutil
 import re
 from datetime import date
 
@@ -64,20 +68,18 @@ def estrai_testo_pdf(percorso_file):
     return testo
 
 
+def lettori() -> list:
+    """I fornitori che l'app sa leggere: ogni file di questa cartella con una
+    lista RICONOSCI e una funzione parsa(testo). Vengono trovati da soli."""
+    moduli = (importlib.import_module(f'{__package__}.{m.name}')
+              for m in pkgutil.iter_modules([os.path.dirname(__file__)]))
+    return [m for m in moduli if hasattr(m, 'RICONOSCI')]
+
+
 def riconosci_fornitore(testo):
-    """Identifica il fornitore dal testo estratto, per instradare al parser giusto."""
-    testo_lower = testo.lower()
-    if 'eni plenitude' in testo_lower or 'plenitude' in testo_lower:
-        return 'eni_plenitude'
-    if 'acquevenete' in testo_lower:
-        return 'acquevenete'
-    if 'enel energia' in testo_lower or ('enel' in testo_lower and 'distribuzione' not in testo_lower[:200]):
-        return 'enel'
-    if 'hera comm' in testo_lower or 'gruppo hera' in testo_lower:
-        return 'hera'
-    if 'iren' in testo_lower:
-        return 'iren'
-    return None
+    """Il lettore adatto al testo estratto, oppure None."""
+    testo = testo.lower()
+    return next((m for m in lettori() if any(parola in testo for parola in m.RICONOSCI)), None)
 
 
 def parsa_pdf_bolletta(percorso_file, tipo_utenza_richiesto=None):
@@ -86,14 +88,10 @@ def parsa_pdf_bolletta(percorso_file, tipo_utenza_richiesto=None):
     applica il parser corretto e restituisce un RisultatoParsing.
     """
     testo = estrai_testo_pdf(percorso_file)
-    fornitore = riconosci_fornitore(testo)
+    lettore = riconosci_fornitore(testo)
 
-    if fornitore == 'eni_plenitude':
-        from .eni_plenitude import parsa
-        risultato = parsa(testo)
-    elif fornitore == 'acquevenete':
-        from .acquevenete import parsa
-        risultato = parsa(testo)
+    if lettore:
+        risultato = lettore.parsa(testo)
     else:
         risultato = RisultatoParsing()
         risultato.note = 'Fornitore non riconosciuto automaticamente — compila manualmente'

@@ -5,6 +5,8 @@
 import re
 from .base import RisultatoParsing, trova_decimale, trova_data_iso, calcola_giorni
 
+RICONOSCI = ['plenitude']        # parole, in minuscolo, che identificano il fornitore
+
 
 def parsa(testo):
     r = RisultatoParsing()

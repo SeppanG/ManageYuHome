@@ -15,7 +15,8 @@
     <span style="font-size:1.6rem">📄</span>
     <div style="flex:1;min-width:200px">
       <div class="fw-bold">Importa da PDF</div>
-      <div class="text-muted" style="font-size:.8rem">Carica la bolletta e i campi si compilano da soli</div>
+      <div class="text-muted" style="font-size:.8rem">Carica la bolletta e i campi si compilano da soli.
+        <a href="{{ url_for('bollette.importazione') }}">Come funziona</a></div>
     </div>
     <input type="file" name="pdf_bolletta" accept="application/pdf" required
            style="flex:1;min-width:180px">

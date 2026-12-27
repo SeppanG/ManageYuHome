@@ -68,13 +68,13 @@ In **Impostazioni → Email** inserisci l'account da cui inviare. Con Gmail serv
 
 La cartella dell'app è scritta in **Impostazioni → Backup e sistema**. I dati sono nei file `database/*.db`, nelle chiavi `database/*.key` e nella cartella `uploads/`: copiali per avere un backup completo.
 
-Per i backup automatici su Google Drive, nella cartella dell'app (su Windows i comandi iniziano con `.venv\Scripts\python`):
+L'app può anche salvarli da sola su un **tuo** Google Drive, che va prima collegato. I passaggi, le alternative e il ripristino sono spiegati nell'app, in **Impostazioni → Backup e sistema → Guida**.
 
-1. In [Google Cloud Console](https://console.cloud.google.com/) crea un progetto, abilita l'API Google Drive e crea un client OAuth di tipo "App desktop".
-2. Salva il file scaricato come `credenziali/client_secret.json`.
-3. Esegui `.venv/bin/python -m pip install google-auth-oauthlib` e poi `.venv/bin/python scripts/autorizza_drive.py`.
+## Leggere e importare le bollette
 
-L'app può vedere solo i file che crea lei, non il resto del tuo Drive.
+Caricando il PDF di una bolletta i campi si compilano da soli, se l'app conosce il fornitore. Per ora riconosce Eni Plenitude e Acquevenete, e serve da esempio per gli altri: ogni fornitore è un piccolo file in `sezioni/bollette/parser_pdf/`, che l'app trova da sola.
+
+In **Bollette → Importazione** trovi come aggiungere il tuo e come importare in automatico i PDF di una cartella con `scripts/importa_bollette.py`. È un punto di partenza da adattare alle proprie bollette.
 
 ## Lavorare sul codice
 

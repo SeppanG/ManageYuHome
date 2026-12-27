@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Importare le bollette — {{ nome_casa }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1 class="page-title">📄 Importare le bollette</h1></div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Una bolletta alla volta</div></div>
+  <p>In <a href="{{ url_for('bollette.luce_nuova') }}">Nuova bolletta</a> carica il PDF: l'app legge il testo, riempie i campi
+     che riconosce e ti lascia controllare prima di salvare. La lettura avviene su questo computer.</p>
+  <p style="margin-top:.6rem">Fornitori riconosciuti ora: <strong>{{ fornitori | join(', ') }}</strong>. Con gli altri i campi
+     si compilano a mano. Lo stesso vale per i PDF che contengono solo un'immagine.</p>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Aggiungere il tuo fornitore</div></div>
+  <p>Ogni fornitore scrive le bollette a modo suo, quindi questa parte è da personalizzare. Serve un po' di Python e basta un file.</p>
+  <ol style="margin:.5rem 0 0 1.2rem;line-height:1.7">
+    <li>Guarda il testo che l'app vede nella tua bolletta, dalla cartella <code style="overflow-wrap:anywhere">{{ cartella }}</code>:
+      <pre style="overflow-x:auto;margin:.3rem 0"><code>{{ python }} scripts/importa_bollette.py --testo bolletta.pdf</code></pre></li>
+    <li>Crea un file, per esempio <code>sezioni/bollette/parser_pdf/mio_fornitore.py</code>, e cerca i valori in quel testo:
+      <pre style="overflow-x:auto;margin:.3rem 0"><code>from .base import RisultatoParsing, calcola_giorni, trova_data_iso, trova_decimale
+
+RICONOSCI = ['mio fornitore']      # parole in minuscolo presenti nella bolletta
+
+
+def parsa(testo):
+    r = RisultatoParsing()
+    r.fornitore = 'Mio fornitore'
+    r.tipo_utenza = 'luce'         # oppure 'gas' o 'acqua'
+    r.data_inizio = trova_data_iso(r'\bdal (\d{2}/\d{2}/\d{4})', testo)
+    r.data_fine = trova_data_iso(r'\bal (\d{2}/\d{2}/\d{4})', testo)
+    r.giorni = calcola_giorni(r.data_inizio, r.data_fine)
+    r.consumo = trova_decimale(r'Consumo: ([\d.,]+) kWh', testo)
+    r.spesa_totale = trova_decimale(r'Totale: ([\d.,]+)', testo)
+    r.campi_mancanti = [c for c in ('data_inizio', 'data_fine', 'consumo', 'spesa_totale')
+                        if getattr(r, c) is None]
+    return r</code></pre></li>
+    <li>Riavvia l'app: il nuovo fornitore compare qui sopra. Gli aggiornamenti non toccano i file che aggiungi tu.</li>
+  </ol>
+  <p style="margin-top:.6rem">Due esempi completi sono nella stessa cartella. Prima di condividere il tuo file, controlla che non
+     contenga dati presi dalle tue bollette, come nomi, indirizzi o codici cliente.</p>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Importarle in automatico</div></div>
+  <p>Raccogli i PDF in una cartella ed esegui, dalla cartella dell'app:</p>
+  <pre style="overflow-x:auto;margin:.5rem 0"><code>{{ python }} scripts/importa_bollette.py percorso/della/cartella</code></pre>
+  <p>Lo script salva le bollette lette per intero, salta quelle già presenti ed elenca quelle da inserire a mano.
+     Per ripeterlo ogni giorno usa l'Utilità di pianificazione su Windows o cron su macOS e Linux.</p>
+  <p style="margin-top:.6rem">Per far arrivare i PDF nella cartella dipende dal tuo fornitore. Alcune idee:</p>
+  <ul style="margin:.3rem 0 0 1.2rem;line-height:1.6">
+    <li>salvarci a mano le bollette scaricate dall'area clienti;</li>
+    <li>se arrivano per email, una regola o un piccolo script che ne salva gli allegati;</li>
+    <li>una cartella sincronizzata con il telefono, in cui condividere il PDF appena arriva.</li>
+  </ul>
+  <p style="margin-top:.6rem">Non scrivere mai la password dell'area clienti o dell'email dentro il codice, soprattutto se poi lo pubblichi.</p>
+</div>
+{% endblock %}

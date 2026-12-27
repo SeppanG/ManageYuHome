@@ -18,7 +18,7 @@ from .backup import (lista_backup_log, avvia_backup_sistema_in_background,
                       avvia_backup_dati_in_background, drive_collegato, riavvia_app, FREQUENZE_ETICHETTE)
 
 import moduli
-from config import BASE_DIR
+from config import BASE_DIR, comando_python
 from rete import indirizzi, leggi_avvio
 
 bp = Blueprint('impostazioni', __name__, url_prefix='/impostazioni', template_folder='templates')
@@ -253,3 +253,12 @@ def accesso_esterno():
     quindi l'app non configura nulla da sola."""
     avvio = leggi_avvio()
     return render_template('accesso_esterno.html', porta=avvio['porta'], indirizzi=indirizzi(avvio))
+
+
+@bp.route('/backup/guida')
+@login_richiesto
+@admin_richiesto
+def guida_backup():
+    """Suggerimenti per salvare e ripristinare i dati, su Drive o altrove."""
+    return render_template('guida_backup.html', cartella=BASE_DIR, drive=drive_collegato(),
+                           python=comando_python())

@@ -31,6 +31,11 @@ def leggi_o_genera_segreto(nome_file: str, lunghezza: int = 32) -> str:
         raise RuntimeError(f'Il file {percorso} è vuoto: eliminalo e riavvia.')
 
 
+def comando_python() -> str:
+    """Il Python dell'app, come va scritto nel terminale dalla sua cartella."""
+    return r'.venv\Scripts\python' if os.name == 'nt' else '.venv/bin/python'
+
+
 class Config:
     SECRET_KEY = leggi_o_genera_segreto('secret.key')
     DATABASE = os.path.join(DATABASE_DIR, 'manageyuhome.db')

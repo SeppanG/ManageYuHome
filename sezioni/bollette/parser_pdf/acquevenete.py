@@ -7,6 +7,8 @@
 import re
 from .base import RisultatoParsing, calcola_giorni
 
+RICONOSCI = ['acquevenete']      # parole, in minuscolo, che identificano il fornitore
+
 
 def parsa(testo):
     r = RisultatoParsing()

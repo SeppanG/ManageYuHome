@@ -17,9 +17,11 @@
 
 {% if not drive %}
 <div class="card" style="border:1.5px solid var(--arancione,#e67e22)">
-  Google Drive non è ancora collegato, quindi i backup qui sotto non possono partire. La guida è nel README,
-  alla voce Backup. In alternativa copia ogni tanto la cartella <code>{{ cartella }}</code> su un altro disco.
+  Google Drive non è ancora collegato, quindi i backup qui sotto non possono partire. 
+  <a href="{{ url_for('impostazioni.guida_backup') }}">Guida: come collegarlo e quali alternative ci sono</a>.
 </div>
+{% else %}
+<p style="margin-bottom:1rem"><a href="{{ url_for('impostazioni.guida_backup') }}">Guida ai backup e al ripristino</a></p>
 {% endif %}
 
 <!-- BACKUP SISTEMA (manuale) -->

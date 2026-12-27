@@ -13,6 +13,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 from .modelli import db, Luce, Gas, Acqua, safe_float, safe_date
 from .logica  import (riepilogo_annuale, dati_grafico_riepilogo,
                       dati_grafico_luce, dati_grafico_gas, dati_grafico_acqua)
+from config import BASE_DIR, comando_python
 from sezioni.auth.logica import login_richiesto
 
 bp = Blueprint(
@@ -43,6 +44,15 @@ def index():
         gas_count   = Gas.query.count(),
         acqua_count = Acqua.query.count(),
     )
+
+
+@bp.route('/importazione')
+@login_richiesto
+def importazione():
+    """Suggerimenti per leggere le bollette del proprio fornitore e importarle da sole."""
+    from .parser_pdf.base import lettori
+    return render_template('bollette_importazione.html', cartella=BASE_DIR, python=comando_python(),
+                           fornitori=[m.parsa('').fornitore for m in lettori()])
 
 
 # ── LUCE ─────────────────────────────────────────────────────────────────────

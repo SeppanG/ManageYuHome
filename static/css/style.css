@@ -288,6 +288,7 @@ body {
 .flash-container { margin-bottom: .75rem; }
 .main-guest .flash-container { width: 100%; max-width: 560px; }
 [hidden] { display: none !important; }
+code { overflow-wrap: anywhere; }
 .flash {
   padding: .8rem 1rem;
   border-radius: var(--radius);

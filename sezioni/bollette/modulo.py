@@ -10,5 +10,6 @@ MODULO = {
         {'endpoint': 'bollette.luce',  'icona': '💡', 'nome': 'Luce'},
         {'endpoint': 'bollette.gas',   'icona': '🔥', 'nome': 'Gas'},
         {'endpoint': 'bollette.acqua', 'icona': '💧', 'nome': 'Acqua'},
+        {'endpoint': 'bollette.importazione', 'icona': '📄', 'nome': 'Importazione'},
     ],
 }

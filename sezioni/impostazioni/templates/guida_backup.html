@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Guida ai backup — {{ nome_casa }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">🗄️ Guida ai backup</h1>
+  <a href="{{ url_for('impostazioni.backup') }}" class="btn btn-secondary">← Indietro</a>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Che cosa salvare</div></div>
+  <p>Tutto sta nella cartella <code style="overflow-wrap:anywhere">{{ cartella }}</code>. I dati sono in due sottocartelle:</p>
+  <ul style="margin:.5rem 0 0 1.2rem;line-height:1.6">
+    <li><code>database</code>: utenti, bollette, scadenze, messaggi e impostazioni;</li>
+    <li><code>uploads</code>: foto, scansioni e allegati.</li>
+  </ul>
+  <p style="margin-top:.6rem">Tieni sempre una copia su un altro dispositivo. Contiene dati personali e la password
+     dell'email: conservala in un posto a cui accedi solo tu.</p>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Il modo più semplice: copiare la cartella</div></div>
+  <p>Ferma l'app con <code>--disinstalla</code> (i dati restano), copia le due sottocartelle su un disco esterno,
+     un NAS o una chiavetta e apri di nuovo l'installatore per farla ripartire. Puoi anche includere la cartella
+     nel programma di backup che usi già, come Time Machine o Cronologia file.</p>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">In automatico sul tuo Google Drive{% if drive %} ✅{% endif %}</div></div>
+  {% if drive %}<p>Google Drive è già collegato. I passaggi qui sotto servono solo per collegarne un altro.</p>{% endif %}
+  <p>L'app non passa da nessun servizio di chi l'ha creata: usa un'autorizzazione che crei tu, sul tuo account Google,
+     e può vedere solo i file che crea lei.</p>
+  <ol style="margin:.5rem 0 0 1.2rem;line-height:1.7">
+    <li>Apri <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>,
+        crea un progetto e abilita <strong>Google Drive API</strong>.</li>
+    <li>Configura la schermata di consenso per utenti esterni e poi pubblica l'app (stato <strong>In produzione</strong>).
+        Se Google non te lo permette, lasciala in fase di test e aggiungi il tuo indirizzo fra gli utenti di prova:
+        funziona, ma <a href="https://support.google.com/cloud/answer/15549945" target="_blank" rel="noopener">il
+        collegamento scade dopo 7 giorni</a> e va rifatto.</li>
+    <li>Crea un client OAuth di tipo <strong>App desktop</strong>, scarica il file JSON e salvalo nella cartella dell'app
+        come <code>credenziali/client_secret.json</code>.</li>
+    <li>Apri il terminale nella cartella dell'app ed esegui:
+      <pre style="overflow-x:auto;margin:.3rem 0"><code>{{ python }} -m pip install google-auth-oauthlib
+{{ python }} scripts/autorizza_drive.py</code></pre></li>
+    <li>Apri il link che compare, accedi al tuo account e autorizza. Se l'app è su un computer senza schermo,
+        le istruzioni sono all'inizio di <code>scripts/autorizza_drive.py</code>.</li>
+    <li>Torna in <a href="{{ url_for('impostazioni.backup') }}">Backup e sistema</a>, scegli la frequenza e fai subito
+        una prova.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Un altro servizio</div></div>
+  <p>Per OneDrive, Dropbox, un NAS e molti altri puoi usare un programma come
+     <a href="https://rclone.org/" target="_blank" rel="noopener">rclone</a>, che copia una cartella dove vuoi e si può
+     pianificare. Se preferisci integrarlo nell'app, il codice da adattare è in
+     <code>sezioni/impostazioni/backup.py</code>.</p>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Ripristinare i dati</div></div>
+  <ol style="margin:0 0 0 1.2rem;line-height:1.7">
+    <li>Installa ManageYuHome sul nuovo computer, senza completare la configurazione iniziale.</li>
+    <li>Fermala eseguendo l'installatore con <code>--disinstalla</code>.</li>
+    <li>Copia <code>database</code> e <code>uploads</code> del backup al posto di quelle nella cartella dell'app,
+        sostituendo i file.</li>
+    <li>Apri di nuovo l'installatore: ritrovi utenti, password e dati.</li>
+  </ol>
+  <p style="margin-top:.6rem">Prova il ripristino almeno una volta, prima di averne bisogno.</p>
+</div>
+{% endblock %}
