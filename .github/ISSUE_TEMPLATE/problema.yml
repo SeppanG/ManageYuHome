@@ -1,0 +1,20 @@
+name: 🐞 Problema
+description: Qualcosa non funziona
+title: "[Problema] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Quello che scrivi qui è pubblico: prima di allegare schermate o messaggi, togli dati personali e password.
+  - type: textarea
+    id: problema
+    attributes:
+      label: Che cosa succede e che cosa ti aspettavi?
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: Sistema e versione dell'app
+      description: La versione è in fondo al menu del tuo nome utente.
+      placeholder: Es. Raspberry Pi OS, v0.2.2

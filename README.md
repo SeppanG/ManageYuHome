@@ -1,6 +1,6 @@
 # 🏠 ManageYuHome
 
-Un'app per gestire la casa e la famiglia, da installare in casa propria. È fatta di moduli, come mattoncini: accendi solo quelli che ti servono e cambi idea quando vuoi.
+Un'app per gestire la casa e la famiglia, da installare in casa propria. È fatta di moduli, come mattoncini: accendi solo quelli che ti servono e cambi idea quando vuoi. Hai un'idea per migliorarla? [Proponila qui](https://github.com/SeppanG/ManageYuHome/issues/new/choose).
 
 Funziona su Windows, macOS, Linux e Raspberry Pi. I dati restano sul tuo computer: non c'è nessun servizio esterno a cui iscriversi.
 
@@ -130,6 +130,12 @@ Nei template, `modulo_attivo('spesa')` dice se un modulo è acceso: usalo prima 
 ```
 
 I test lavorano su una copia temporanea dell'app e non toccano i tuoi dati. A ogni modifica GitHub li ripete su Windows, macOS e Linux e prova anche gli installatori.
+
+## Idee e suggerimenti
+
+ManageYuHome cresce con le idee di chi la usa, e la tua è benvenuta. [Proponi un suggerimento o segnala un problema](https://github.com/SeppanG/ManageYuHome/issues/new/choose): va bene anche se non sai programmare. Se hai scritto un modulo o il lettore per un fornitore di bollette, puoi condividerlo con una pull request.
+
+Quello che scrivi su GitHub è pubblico: non inserire dati personali, password o bollette vere.
 
 ## Licenza
 

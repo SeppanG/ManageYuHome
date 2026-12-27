@@ -1,0 +1,19 @@
+name: 💡 Suggerimento
+description: Proponi una modifica, un modulo nuovo o un fornitore di bollette
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie! Quello che scrivi qui è pubblico: non inserire dati personali, password o bollette vere.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Che cosa vorresti?
+      placeholder: Es. Un modulo per la lista della spesa
+    validations:
+      required: true
+  - type: textarea
+    id: utilita
+    attributes:
+      label: A che cosa ti servirebbe?
